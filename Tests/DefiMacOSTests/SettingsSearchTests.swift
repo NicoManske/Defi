@@ -162,5 +162,10 @@ struct SettingsSearchTests {
     #expect(PresetKind.width.addableChoices(to: [0.33, 0.50, 0.66, 0.80]) == [25, 67, 75, 100])
     #expect(PresetKind.duplicates(50, in: [0.33, 0.50, 0.66], except: 0))
     #expect(!PresetKind.duplicates(50, in: [0.33, 0.50, 0.66], except: 1), "an unchanged edit is not a duplicate")
+    #expect(PresetKind.values([0.33, 0.50, 0.66], setting: 1, to: 60) == [0.33, 0.60, 0.66])
+    // The field's commit as the popover closes after Remove Preset must not save the old list again.
+    #expect(PresetKind.values([0.33, 0.50, 0.66], setting: 1, to: 50) == nil)
+    #expect(PresetKind.values([0.33, 0.50], setting: 2, to: 66) == nil)
+    #expect(PresetKind.values([0.33, 0.50, 0.66], setting: 0, to: 50) == nil)
   }
 }

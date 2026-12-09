@@ -328,9 +328,7 @@ private struct PresetEditor: View {
   }
 
   private func update(_ percentage: Double) {
-    guard values.indices.contains(index), !PresetKind.duplicates(percentage, in: values, except: index) else { return }
-    var values = values
-    values[index] = percentage / 100
+    guard let values = PresetKind.values(values, setting: index, to: percentage) else { return }
     save(values)
   }
 }
