@@ -68,6 +68,75 @@ public final class DefiSettingsRuntimeStatus {
   public func updateConfiguration(_ config: Config) {
     lastValidConfig = config
   }
+
+  /// Every monitor's workspaces as the daemon orders them, the trailing one left out.
+  public private(set) var workspaceMonitors: [SettingsWorkspaceMonitor] = []
+  /// Runs a command in the daemon, as the menu bar does.
+  @ObservationIgnored public var commandHandler: (String) -> Void = { _ in }
+
+  public func updateWorkspaces(_ monitors: [SettingsWorkspaceMonitor]) {
+    guard monitors != workspaceMonitors else { return }
+    workspaceMonitors = monitors
+  }
+
+  /// Moves live workspaces of one monitor, named or not; the config's `names` keep their order.
+  public func reorderLiveWorkspaces(_ sources: [String], before destination: String?) {
+    guard let monitor = workspaceMonitors.first(where: { $0.workspaces.contains { $0.id == sources.first } })
+    else { return }
+    for command in liveWorkspaceMoveCommands(monitor.workspaces.map(\.id), moving: sources, before: destination) {
+      commandHandler(command)
+    }
+  }
+
+  public func moveLiveWorkspace(_ id: String, by offset: Int) {
+    guard let monitor = workspaceMonitors.first(where: { $0.workspaces.contains { $0.id == id } }),
+      let index = monitor.workspaces.firstIndex(where: { $0.id == id }),
+      monitor.workspaces.indices.contains(index + offset)
+    else { return }
+    commandHandler("move-workspace \(id) \(index + offset + 1)")
+  }
+}
+
+public struct SettingsWorkspaceMonitor: Equatable, Identifiable, Sendable {
+  public let id: UInt64
+  public let name: String
+  public let workspaces: [SettingsWorkspaceItem]
+
+  public init(id: UInt64, name: String, workspaces: [SettingsWorkspaceItem]) {
+    self.id = id
+    self.name = name
+    self.workspaces = workspaces
+  }
+}
+
+public struct SettingsWorkspaceItem: Equatable, Identifiable, Sendable {
+  public let id: String
+  /// Nil for an ordinary workspace, which goes by its position.
+  public let name: String?
+  public let isActive: Bool
+  /// Bundle identifiers of its windows' apps, in strip order.
+  public let applications: [String]
+
+  public init(id: String, name: String?, isActive: Bool, applications: [String]) {
+    self.id = id
+    self.name = name
+    self.isActive = isActive
+    self.applications = applications
+  }
+}
+
+/// `move-workspace` commands that turn `order` into the reordered one. Each puts the next
+/// workspace in its final place, so the places before it never shift again.
+func liveWorkspaceMoveCommands(_ order: [String], moving sources: [String], before destination: String?) -> [String] {
+  let reordered = reorderedSettingsItems(order, moving: sources, before: destination)
+  var current = order
+  var commands: [String] = []
+  for (index, id) in reordered.enumerated() where current[index] != id {
+    current.removeAll { $0 == id }
+    current.insert(id, at: index)
+    commands.append("move-workspace \(id) \(index + 1)")
+  }
+  return commands
 }
 
 @MainActor

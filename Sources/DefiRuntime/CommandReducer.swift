@@ -451,6 +451,8 @@ public func reduce(
         monitorIndex: monitorIndex,
         state: &state
       )
+    case .moveWorkspace(let workspaceID, let position):
+      try moveWorkspace(workspaceID, toPosition: position, state: &state)
     case .moveWorkspaceToMonitor(let direction):
       try moveActiveWorkspaceToMonitor(
         direction,
@@ -733,7 +735,7 @@ private func commandMutatesNativeFullscreenSelection(_ command: Command) -> Bool
   case .moveColumn, .moveWindow, .moveColumnToMonitor, .moveColumnOrToMonitor, .moveWindowToMonitor,
     .moveWindowToWorkspace, .sendWindowToWorkspace, .cycleWidth,
     .moveColumnToWorkspace, .moveWindowToWorkspaceTarget, .moveWindowOrToWorkspace,
-    .reorderWorkspace, .moveWorkspaceToMonitor,
+    .reorderWorkspace, .moveWorkspace, .moveWorkspaceToMonitor,
     .maximizeColumn, .setColumnWidth, .expandColumnToAvailableWidth, .centerColumn, .centerVisibleColumns,
     .pinColumn,
     .toggleFloating, .toggleScratchpadWindow, .joinWindow, .unjoinWindows, .consumeOrExpelWindow,

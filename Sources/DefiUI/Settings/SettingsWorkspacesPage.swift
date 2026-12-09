@@ -11,6 +11,7 @@ struct WorkspaceSettingsView: View {
   @State private var newName = ""
   @State private var isAddingWorkspace = false
   @State private var workspaceToDelete: String?
+  private let runtime = DefiSettingsRuntimeStatus.shared
 
   var body: some View {
     Form {
@@ -40,6 +41,18 @@ struct WorkspaceSettingsView: View {
         }
       }
       .settingsSearchTarget(.namedWorkspaces)
+      ForEach(runtime.workspaceMonitors) { monitor in
+        Section(runtime.workspaceMonitors.count > 1 ? "Order on \(monitor.name)" : SettingsOption.workspaceOrder.title,
+          symbol: "list.number", color: .purple) {
+          ForEach(monitor.workspaces) { workspace in
+            orderRow(workspace, in: monitor)
+          }
+          .settingsReorderable()
+          Text("Changes the order of the workspaces as they are now, temporary ones included. Number shortcuts of named workspaces keep their workspace.")
+            .settingsNote()
+        }
+        .settingsSearchTarget(.workspaceOrder)
+      }
       Section("Startup workspace", symbol: "power", color: .green) {
         Picker(
           SettingsOption.defaultWorkspace.title,
@@ -76,6 +89,7 @@ struct WorkspaceSettingsView: View {
       ready: SettingsSearchCatalog.contains(request.destination, config: model.config, shortcuts: [])
     ))
     .modifier(SettingsReorderContainer(itemID: \String.self, move: model.reorderWorkspaces))
+    .modifier(SettingsReorderContainer(itemID: \SettingsWorkspaceItem.id, move: runtime.reorderLiveWorkspaces))
     .alert("Add Workspace", isPresented: $isAddingWorkspace) {
       TextField("Workspace name", text: $newName, prompt: Text("e.g. design"))
       Button("Cancel", role: .cancel) {}
@@ -172,6 +186,45 @@ struct WorkspaceSettingsView: View {
     }
   }
 
+  private func orderRow(_ workspace: SettingsWorkspaceItem, in monitor: SettingsWorkspaceMonitor) -> some View {
+    let index = monitor.workspaces.firstIndex(of: workspace) ?? 0
+    let label = workspace.name ?? "Workspace \(index + 1)"
+    return HStack {
+      if #available(macOS 27, *) {
+        Image(systemName: "line.3.horizontal")
+          .foregroundStyle(.tertiary)
+          .help("Drag to reorder")
+          .accessibilityHidden(true)
+      }
+      Image(systemName: workspace.name.flatMap { model.config.workspaces.icons[$0] }.flatMap {
+        NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0
+      } ?? (workspace.name == nil ? "square.dashed" : "square.grid.2x2"))
+        .frame(width: 20, height: 20)
+        .accessibilityHidden(true)
+      Text(label)
+      if workspace.isActive {
+        Text("Shown").font(.caption).foregroundStyle(.secondary)
+      }
+      Spacer()
+      WorkspaceApplicationIcons(bundleIDs: workspace.applications)
+      if #available(macOS 27, *) {
+        EmptyView()
+      } else {
+        Button { runtime.moveLiveWorkspace(workspace.id, by: -1) } label: { Image(systemName: "chevron.up") }
+          .buttonStyle(.borderless)
+          .disabled(index == 0)
+          .help("Move workspace earlier")
+        Button { runtime.moveLiveWorkspace(workspace.id, by: 1) } label: { Image(systemName: "chevron.down") }
+          .buttonStyle(.borderless)
+          .disabled(index == monitor.workspaces.count - 1)
+          .help("Move workspace later")
+      }
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityAction(named: Text("Move workspace earlier")) { runtime.moveLiveWorkspace(workspace.id, by: -1) }
+    .accessibilityAction(named: Text("Move workspace later")) { runtime.moveLiveWorkspace(workspace.id, by: 1) }
+  }
+
   private func addWorkspace() {
     model.addWorkspace(newName)
     if model.config.workspaces.names.contains(
@@ -179,6 +232,32 @@ struct WorkspaceSettingsView: View {
     {
       newName = ""
     }
+  }
+}
+
+/// The apps on a workspace, so a temporary one is recognizable.
+struct WorkspaceApplicationIcons: View {
+  let bundleIDs: [String]
+
+  var body: some View {
+    let apps = bundleIDs.compactMap { id in
+      NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { (id, $0) }
+    }
+    HStack(spacing: 2) {
+      ForEach(apps.prefix(5), id: \.0) { _, url in
+        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+          .resizable()
+          .frame(width: 18, height: 18)
+          .help(FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
+      }
+      if apps.count > 5 {
+        Text("+\(apps.count - 5)").font(.caption).foregroundStyle(.secondary)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(apps.isEmpty ? "No windows" : apps.map {
+      FileManager.default.displayName(atPath: $0.1.path).replacingOccurrences(of: ".app", with: "")
+    }.joined(separator: ", "))
   }
 }
 

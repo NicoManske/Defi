@@ -352,6 +352,21 @@ func reorderActiveWorkspace(
   state.refreshAffinityPositions(on: monitorIndex)
 }
 
+/// Leaves the active workspace, focus, and every other monitor as they are; the trailing workspace stays last.
+func moveWorkspace(_ workspaceID: WorkspaceID, toPosition position: Int, state: inout RuntimeState) throws {
+  guard let location = state.workspaceLocation(for: workspaceID) else {
+    throw ReducerError.unknownWorkspace(workspaceID)
+  }
+  var workspaces = state.monitors[location.monitorIndex].workspaces
+  guard workspaces[location.workspaceIndex].kind != .trailing else { return }
+  let workspace = workspaces.remove(at: location.workspaceIndex)
+  let trailing = workspaces.firstIndex { $0.kind == .trailing } ?? workspaces.count
+  workspaces.insert(workspace, at: min(max(position - 1, 0), trailing))
+  guard workspaces.map(\.id) != state.monitors[location.monitorIndex].workspaces.map(\.id) else { return }
+  state.monitors[location.monitorIndex].workspaces = workspaces
+  state.refreshAffinityPositions(on: location.monitorIndex)
+}
+
 func moveActiveWorkspaceToMonitor(
   _ direction: Direction,
   sourceMonitorIndex: Int,

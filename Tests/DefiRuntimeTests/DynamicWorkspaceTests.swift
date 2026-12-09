@@ -43,6 +43,34 @@ struct DynamicWorkspaceTests {
     #expect(state.monitors[0].activeWorkspace == WorkspaceID(rawValue: "dev"))
   }
 
+  @Test
+  func `Any workspace but the trailing one moves to a position without switching`() throws {
+    let config = Config(workspaces: WorkspacesConfig(names: ["dev", "web"]))
+    var state = RuntimeState(config: config)
+    state.attachMonitor(primary)
+    let ordinary = try #require(state.monitors[0].workspaces.last?.id)
+    state.monitors[0].activeWorkspace = ordinary
+    try discoverWindow(makeWindow(1, monitorID: primary), decision: RuleDecision(), state: &state)
+    let trailing = try #require(state.monitors[0].workspaces.last?.id)
+    let (dev, web) = (WorkspaceID(rawValue: "dev"), WorkspaceID(rawValue: "web"))
+    #expect(state.monitors[0].workspaces.map(\.id) == [dev, web, ordinary, trailing])
+
+    try reduce(.moveWorkspace(ordinary, toPosition: 1), on: primary, state: &state)
+    #expect(state.monitors[0].workspaces.map(\.id) == [ordinary, dev, web, trailing])
+    // Past the end it stops before the trailing workspace, which never moves.
+    try reduce(.moveWorkspace(dev, toPosition: 99), on: primary, state: &state)
+    try reduce(.moveWorkspace(trailing, toPosition: 1), on: primary, state: &state)
+    #expect(state.monitors[0].workspaces.map(\.id) == [ordinary, web, dev, trailing])
+    #expect(state.monitors[0].activeWorkspace == ordinary)
+    #expect(state.monitors[0].workspaces.map(\.affinityPosition) == [0, 1, 2, 3])
+    #expect(throws: ReducerError.unknownWorkspace(WorkspaceID(rawValue: "missing"))) {
+      try reduce(.moveWorkspace(WorkspaceID(rawValue: "missing"), toPosition: 1), on: primary, state: &state)
+    }
+
+    state = RuntimeState(config: config, topology: state.topology)
+    #expect(state.monitors[0].workspaces.map(\.id) == [ordinary, web, dev, trailing])
+  }
+
   @Test(arguments: [false, true])
   func `Secondary or remembered display does not take the existing stack`(remembered: Bool) {
     var state = RuntimeState(config: Config(workspaces: WorkspacesConfig(names: ["dev"])))
