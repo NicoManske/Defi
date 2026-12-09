@@ -242,6 +242,9 @@ struct DefiSettingsModelTests {
     #expect(liveWorkspaceMoveCommands(live, moving: ["__defi_dynamic_4", "__defi_dynamic_7"], before: "dev")
       == ["move-workspace __defi_dynamic_4 1", "move-workspace __defi_dynamic_7 2"])
     #expect(liveWorkspaceMoveCommands(live, moving: ["web"], before: "__defi_dynamic_7").isEmpty)
+    // Named workspaces moved live take that order in `names`, in the places they hold there.
+    model.orderWorkspaceNames(like: ["web", "__defi_dynamic_4", "tools"])
+    #expect(model.config.workspaces.names == ["web", "dev", "tools"])
     #expect(model.message == nil)
   }
 

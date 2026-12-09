@@ -45,6 +45,7 @@ struct ModelTests {
     ),
     ("reorder-workspace down", Command.reorderWorkspace(.down)),
     ("move-workspace __defi_dynamic_3 1", Command.moveWorkspace(WorkspaceID(rawValue: "__defi_dynamic_3"), toPosition: 1)),
+    ("remove-workspace __defi_dynamic_3", Command.removeWorkspace(WorkspaceID(rawValue: "__defi_dynamic_3"))),
     ("move-workspace-to-monitor right", Command.moveWorkspaceToMonitor(.right)),
     ("focus-monitor left", Command.focusMonitor(.left)),
     ("maximize-column", Command.maximizeColumn),

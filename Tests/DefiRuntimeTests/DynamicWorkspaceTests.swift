@@ -69,6 +69,14 @@ struct DynamicWorkspaceTests {
 
     state = RuntimeState(config: config, topology: state.topology)
     #expect(state.monitors[0].workspaces.map(\.id) == [ordinary, web, dev, trailing])
+
+    // Ending the shown temporary workspace hands its windows and the display to the next one.
+    try reduce(.removeWorkspace(dev), on: primary, state: &state)
+    try reduce(.removeWorkspace(trailing), on: primary, state: &state)
+    try reduce(.removeWorkspace(ordinary), on: primary, state: &state)
+    #expect(state.monitors[0].workspaces.map(\.id) == [web, dev, trailing])
+    #expect(state.monitors[0].activeWorkspace == web)
+    #expect(state.monitors[0].workspaces[0].columns.flatMap(\.windows) == [WindowID(rawValue: 1)])
   }
 
   @Test(arguments: [false, true])

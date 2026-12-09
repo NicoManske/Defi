@@ -367,6 +367,43 @@ func moveWorkspace(_ workspaceID: WorkspaceID, toPosition position: Int, state: 
   state.refreshAffinityPositions(on: location.monitorIndex)
 }
 
+/// Ends a temporary workspace: its windows join the workspace before it, or the one after for the
+/// first, which also takes over if it was shown. Named workspaces end in the configuration.
+func removeWorkspace(_ workspaceID: WorkspaceID, state: inout RuntimeState) throws {
+  guard let location = state.workspaceLocation(for: workspaceID) else {
+    throw ReducerError.unknownWorkspace(workspaceID)
+  }
+  let monitorIndex = location.monitorIndex
+  let sourceIndex = location.workspaceIndex
+  let source = state.monitors[monitorIndex].workspaces[sourceIndex]
+  guard source.kind == .ordinary else { return }
+  let targetIndex = sourceIndex > 0 ? sourceIndex - 1 : sourceIndex + 1
+  guard state.monitors[monitorIndex].workspaces.indices.contains(targetIndex) else { return }
+  let targetID = state.monitors[monitorIndex].workspaces[targetIndex].id
+  let columnOffset = state.monitors[monitorIndex].workspaces[targetIndex].columns.count
+  state.monitors[monitorIndex].workspaces[targetIndex].columns += source.columns
+  state.monitors[monitorIndex].workspaces[targetIndex].floatingWindows += source.floatingWindows
+  if let scratchpad = source.scratchpadWindows, !scratchpad.isEmpty {
+    state.monitors[monitorIndex].workspaces[targetIndex].scratchpadWindows =
+      (state.monitors[monitorIndex].workspaces[targetIndex].scratchpadWindows ?? []) + scratchpad
+  }
+  state.monitors[monitorIndex].workspaces[sourceIndex].columns = []
+  state.monitors[monitorIndex].workspaces[sourceIndex].floatingWindows = []
+  state.monitors[monitorIndex].workspaces[sourceIndex].scratchpadWindows = nil
+  for (windowID, placement) in state.suspendedTiledPlacements where placement.workspaceID == workspaceID {
+    state.suspendedTiledPlacements[windowID] = placement.relocated(
+      workspaceID: targetID, columnIndex: columnOffset + placement.columnIndex)
+  }
+  for (windowID, placement) in state.nativeFullscreenTiledPlacements where placement.workspaceID == workspaceID {
+    state.nativeFullscreenTiledPlacements[windowID] = placement.relocated(
+      workspaceID: targetID, columnIndex: columnOffset + placement.columnIndex)
+  }
+  if state.monitors[monitorIndex].activeWorkspace == workspaceID {
+    state.monitors[monitorIndex].activeWorkspace = targetID
+  }
+  state.maintainWorkspaceLifecycle()
+}
+
 func moveActiveWorkspaceToMonitor(
   _ direction: Direction,
   sourceMonitorIndex: Int,

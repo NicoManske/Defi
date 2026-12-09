@@ -273,6 +273,9 @@ public let commandSpecs: [CommandSpec] = [
     }
     return .moveWorkspace(WorkspaceID(rawValue: workspace), toPosition: position)
   },
+  layout("remove-workspace", .workspace, .text(suggestions: []), isConfigurable: false) { arguments, _ in
+    .removeWorkspace(WorkspaceID(rawValue: try argument(arguments, label: "workspace")))
+  },
   layout("move-workspace-to-monitor", .monitor, .keywords( ["left", "right", "up", "down"])) { arguments, _ in
     .moveWorkspaceToMonitor(try spatialDirection(arguments))
   },

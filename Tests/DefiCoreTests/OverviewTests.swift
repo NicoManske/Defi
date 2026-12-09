@@ -281,6 +281,19 @@ struct OverviewTests {
   }
 
   @Test
+  func `Only named workspaces carry a name to show`() {
+    let workspaces = [Workspace(id: WorkspaceID(rawValue: "dev")),
+      Workspace(id: WorkspaceID(rawValue: "__defi_dynamic_1"), kind: .ordinary)]
+    let projection = projectOverview(
+      snapshot: OverviewSnapshot(
+        monitors: [Monitor(id: monitorID, workspaces: workspaces, activeWorkspace: workspaces[0].id)],
+        monitorFrames: [monitorID: monitorFrame], windows: [:]),
+      monitorID: monitorID, bounds: monitorFrame, viewport: OverviewViewport(), layout: LayoutSettings())
+    #expect(projection.workspaces.map(\.name) == ["dev", nil])
+    #expect(projection.workspaces.map(\.label) == ["dev", "2"])
+  }
+
+  @Test
   func `Adjacent workspaces remain half visible`() {
     let workspaces = (0..<3).map { Workspace(id: WorkspaceID(rawValue: "\($0)")) }
     let bounds = Rect(x: 0, y: 20, width: 1_200, height: 600)

@@ -404,6 +404,14 @@ final class OverviewView: NSView {
       leading: true, in: frame)
     renderOverflowIndicator(layers.trailing, count: workspace.hiddenTiledWindowCountAfter,
       leading: false, in: frame)
+    // In the gap above the workspace's desktop, moving with it.
+    if let name = workspace.name, let image = labelImage(name, size: nil, attributes: workspaceNameAttributes) {
+      layers.name.isHidden = false
+      show(layers.name, image, in: CGRect(x: visibleFrame.minX + 4, y: visibleFrame.minY - image.size.height - 5,
+        width: image.size.width, height: image.size.height))
+    } else {
+      layers.name.isHidden = true
+    }
     return overlay
   }
 
@@ -816,6 +824,16 @@ final class OverviewView: NSView {
     .foregroundColor: NSColor.white.withAlphaComponent(0.92),
     .paragraphStyle: centeredParagraphStyle,
   ]
+  private lazy var workspaceNameAttributes: [NSAttributedString.Key: Any] = [
+    .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+    .foregroundColor: NSColor.white.withAlphaComponent(0.88),
+    .shadow: {
+      let shadow = NSShadow()
+      shadow.shadowColor = NSColor.black.withAlphaComponent(0.5)
+      shadow.shadowBlurRadius = 3
+      return shadow
+    }(),
+  ]
   private var borderColors: [UInt32: CGColor] = [:]
 
   private func overviewBorderColor(_ value: UInt32) -> CGColor {
@@ -969,6 +987,7 @@ private final class OverviewWorkspaceLayers {
   let floatingBorders = CALayer()
   let leading = CALayer()
   let trailing = CALayer()
+  let name = CALayer()
 
   init() {
     desktop.masksToBounds = true
@@ -981,7 +1000,7 @@ private final class OverviewWorkspaceLayers {
       indicator.backgroundColor = CGColor(gray: 0, alpha: 0.72)
       indicator.addSublayer(CALayer())
     }
-    group.sublayers = [desktop, tiled, floating, tiledBorders, floatingBorders, leading, trailing]
+    group.sublayers = [desktop, tiled, floating, tiledBorders, floatingBorders, leading, trailing, name]
   }
 }
 

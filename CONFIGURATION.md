@@ -275,10 +275,12 @@ workspace.
   app last left it, unless the app's other windows are all on another monitor.
 - Workspaces, focus, widths, and scroll positions survive a daemon restart
   within the same macOS login session.
-- Settings › Workspaces › Workspace order lists every workspace of each
-  monitor, temporary ones included, with their apps, and moves them as
-  `move-workspace` does. This order lasts for the login session; the order of
-  `names` sets their number shortcuts and their order in a new session.
+- Settings › Workspaces lists every workspace of each monitor as it is now,
+  temporary ones by position and their apps. Dragging moves them as
+  `move-workspace` does, for the login session; dragged named workspaces also
+  take that order in `names`, which sets their number shortcuts. Deleting a
+  temporary workspace moves its windows to the workspace before it, as
+  `remove-workspace` does; deleting a named one removes it from `names`.
 
 <details>
 <summary>Display affinity and reconnection</summary>
@@ -632,6 +634,7 @@ declared in `[workspaces].names`; rules cannot target dynamic positions.
 | `focus-workspace-previous` | Go back to the workspace this monitor showed before. | unset |
 | `reorder-workspace up\|down` | Move the active workspace up or down its monitor's stack. | `mod-shift-i` / `mod-shift-u`, `mod-shift-pageup` / `mod-shift-pagedown` |
 | `move-workspace <workspace> <position>` | Move a workspace, named or by its ID from `list-workspaces --json`, to a one-based position on its monitor, without showing it. The empty last workspace stays last. Not offered as a shortcut. | unset |
+| `remove-workspace <workspace>` | End a temporary workspace by its ID; its windows join the workspace before it, or after it for the first. Named workspaces end by leaving `names`. Not offered as a shortcut. | unset |
 | `move-workspace-to-monitor left\|right\|up\|down` | Move the active workspace to another monitor and remember it there. | unset |
 
 **Move columns and windows**
@@ -1078,6 +1081,7 @@ a sideways scroll moves only the strip under the pointer. Moving the selection
 with the keyboard brings the view back to its windows, and closing the Overview
 leaves every strip where it was.
 
+Each named workspace shows its name above its desktop; temporary ones show none.
 Opening the Overview zooms your windows out to their cards, and closing it zooms
 them back, with or without previews. Reduce Motion or
 `[animation].enabled = false` switches without zooming.

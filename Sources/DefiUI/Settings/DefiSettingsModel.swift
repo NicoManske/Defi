@@ -79,21 +79,16 @@ public final class DefiSettingsRuntimeStatus {
     workspaceMonitors = monitors
   }
 
-  /// Moves live workspaces of one monitor, named or not; the config's `names` keep their order.
-  public func reorderLiveWorkspaces(_ sources: [String], before destination: String?) {
+  /// Moves live workspaces of one monitor, named or not, and returns that monitor's new order.
+  @discardableResult
+  public func reorderLiveWorkspaces(_ sources: [String], before destination: String?) -> [String]? {
     guard let monitor = workspaceMonitors.first(where: { $0.workspaces.contains { $0.id == sources.first } })
-    else { return }
-    for command in liveWorkspaceMoveCommands(monitor.workspaces.map(\.id), moving: sources, before: destination) {
-      commandHandler(command)
-    }
-  }
-
-  public func moveLiveWorkspace(_ id: String, by offset: Int) {
-    guard let monitor = workspaceMonitors.first(where: { $0.workspaces.contains { $0.id == id } }),
-      let index = monitor.workspaces.firstIndex(where: { $0.id == id }),
-      monitor.workspaces.indices.contains(index + offset)
-    else { return }
-    commandHandler("move-workspace \(id) \(index + offset + 1)")
+    else { return nil }
+    let order = monitor.workspaces.map(\.id)
+    let commands = liveWorkspaceMoveCommands(order, moving: sources, before: destination)
+    guard !commands.isEmpty else { return nil }
+    commands.forEach(commandHandler)
+    return reorderedSettingsItems(order, moving: sources, before: destination)
   }
 }
 
@@ -570,6 +565,16 @@ public final class DefiSettingsModel {
       current.insert(current.remove(at: source), at: target)
     }
     if !operations.isEmpty { save(operations) }
+  }
+
+  /// Gives the named workspaces in `order` the same order in `names`, in the places they hold there.
+  public func orderWorkspaceNames(like order: [String]) {
+    let names = config.workspaces.names
+    let shown = order.filter(names.contains)
+    var next = shown.makeIterator()
+    let reordered = names.map { shown.contains($0) ? next.next()! : $0 }
+    guard reordered != names else { return }
+    set(table: "workspaces", key: "names", value: tomlStrings(reordered))
   }
 
   public func reorderWorkspaces(_ sources: [String], before destination: String?) {

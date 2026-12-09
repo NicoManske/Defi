@@ -11,47 +11,44 @@ struct WorkspaceSettingsView: View {
   @State private var newName = ""
   @State private var isAddingWorkspace = false
   @State private var workspaceToDelete: String?
+  @State private var temporaryToDelete: (id: String, label: String, isFirst: Bool, hasWindows: Bool)?
   private let runtime = DefiSettingsRuntimeStatus.shared
 
   var body: some View {
     Form {
-      Section {
-        if model.config.workspaces.names.isEmpty {
-          Text("No named workspaces are configured.")
-            .foregroundStyle(.secondary)
-        }
-        ForEach(model.config.workspaces.names, id: \.self) { name in
-          let index = model.config.workspaces.names.firstIndex(of: name) ?? 0
-          workspaceRow(name, index: index)
-        }
-        .settingsReorderable()
-      } header: {
-        HStack {
-          SettingsSectionTitle("Named workspaces", symbol: "tag", color: .indigo)
-          Spacer()
-          Button {
-            newName = ""
-            isAddingWorkspace = true
-          } label: {
-            Image(systemName: "plus")
+      if runtime.workspaceMonitors.isEmpty {
+        // Before the daemon reports its workspaces: the configured names alone.
+        Section {
+          if model.config.workspaces.names.isEmpty {
+            Text("No named workspaces are configured.")
+              .foregroundStyle(.secondary)
           }
-          .buttonStyle(.borderless)
-          .accessibilityLabel("Add workspace")
-          .help("Add workspace")
-        }
-      }
-      .settingsSearchTarget(.namedWorkspaces)
-      ForEach(runtime.workspaceMonitors) { monitor in
-        Section(runtime.workspaceMonitors.count > 1 ? "Order on \(monitor.name)" : SettingsOption.workspaceOrder.title,
-          symbol: "list.number", color: .purple) {
-          ForEach(monitor.workspaces) { workspace in
-            orderRow(workspace, in: monitor)
+          ForEach(model.config.workspaces.names, id: \.self) { name in
+            let index = model.config.workspaces.names.firstIndex(of: name) ?? 0
+            workspaceRow(name, index: index)
           }
           .settingsReorderable()
-          Text("Changes the order of the workspaces as they are now, temporary ones included. Number shortcuts of named workspaces keep their workspace.")
-            .settingsNote()
+        } header: {
+          workspacesHeader(SettingsOption.namedWorkspaces.title, addsWorkspace: true)
         }
-        .settingsSearchTarget(.workspaceOrder)
+        .settingsSearchTarget(.namedWorkspaces)
+      } else {
+        ForEach(Array(runtime.workspaceMonitors.enumerated()), id: \.element.id) { offset, monitor in
+          Section {
+            ForEach(monitor.workspaces) { workspace in
+              liveRow(workspace, in: monitor)
+            }
+            .settingsReorderable()
+            if offset == runtime.workspaceMonitors.count - 1 {
+              Text("Named workspaces stay, and their order sets their number shortcuts. Temporary ones end once empty and left, or when you delete them; their windows then join the workspace before.")
+                .settingsNote()
+            }
+          } header: {
+            workspacesHeader(runtime.workspaceMonitors.count > 1 ? "Workspaces on \(monitor.name)"
+              : SettingsOption.namedWorkspaces.title, addsWorkspace: offset == 0)
+          }
+          .id(offset == 0 ? AnyHashable(SettingsSearchAnchor.option(.namedWorkspaces)) : AnyHashable(monitor.id))
+        }
       }
       Section("Startup workspace", symbol: "power", color: .green) {
         Picker(
@@ -88,14 +85,33 @@ struct WorkspaceSettingsView: View {
       request: request,
       ready: SettingsSearchCatalog.contains(request.destination, config: model.config, shortcuts: [])
     ))
-    .modifier(SettingsReorderContainer(itemID: \String.self, move: model.reorderWorkspaces))
-    .modifier(SettingsReorderContainer(itemID: \SettingsWorkspaceItem.id, move: runtime.reorderLiveWorkspaces))
+    // One container per page: the live list when the daemon reports it, else the configured names.
+    .modifier(LiveOrConfiguredReorder(live: !runtime.workspaceMonitors.isEmpty,
+      configured: model.reorderWorkspaces, liveMove: reorderLive))
     .alert("Add Workspace", isPresented: $isAddingWorkspace) {
       TextField("Workspace name", text: $newName, prompt: Text("e.g. design"))
       Button("Cancel", role: .cancel) {}
       Button("Add") { addWorkspace() }
         .keyboardShortcut(.defaultAction)
         .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+    .confirmationDialog(
+      "Delete \(temporaryToDelete?.label ?? "workspace")?",
+      isPresented: Binding(
+        get: { temporaryToDelete != nil },
+        set: { if !$0 { temporaryToDelete = nil } }
+      ),
+      titleVisibility: .visible
+    ) {
+      Button("Delete Workspace", role: .destructive) {
+        if let temporaryToDelete { runtime.commandHandler("remove-workspace \(temporaryToDelete.id)") }
+        temporaryToDelete = nil
+      }
+      Button("Cancel", role: .cancel) { temporaryToDelete = nil }
+    } message: {
+      if let temporaryToDelete, temporaryToDelete.hasWindows {
+        Text(temporaryToDelete.isFirst ? "Its windows move to the workspace after it." : "Its windows move to the workspace before it.")
+      }
     }
     .confirmationDialog(
       "Delete workspace ‘\(workspaceToDelete ?? "")’?",
@@ -131,30 +147,7 @@ struct WorkspaceSettingsView: View {
       WorkspaceIconPicker(name: name, model: model)
       WorkspaceNameEditor(name: name, model: model)
         .frame(maxWidth: .infinity, alignment: .leading)
-      Picker(
-        "Display",
-        selection: Binding(
-          get: { model.workspaceMonitorSelection(name) },
-          set: { model.setWorkspaceMonitor(name, identifier: $0) }
-        )
-      ) {
-        Text("Automatic").tag("")
-        ForEach(model.displays) { display in Text(display.label).tag(display.id) }
-        ForEach(1...max(8, model.displays.count), id: \.self) { position in
-          Text("Display position \(position)").tag("legacy-position:\(position)")
-        }
-        if let offline = model.disconnectedMonitorOption(for: name) {
-          Text(offline.label).tag(offline.id)
-        }
-        let legacy = model.workspaceMonitorSelection(name)
-        if let position = model.workspaceMonitorPosition(name), position > max(8, model.displays.count) {
-          Text("Display position \(position)").tag(legacy)
-        }
-      }
-      .labelsHidden()
-      if model.workspaceMonitorPosition(name) != nil {
-        WorkspacePositionField(name: name, model: model)
-      }
+      displayControls(name)
       if #available(macOS 27, *) {
         EmptyView()
       } else {
@@ -186,9 +179,71 @@ struct WorkspaceSettingsView: View {
     }
   }
 
-  private func orderRow(_ workspace: SettingsWorkspaceItem, in monitor: SettingsWorkspaceMonitor) -> some View {
+  private func displayControls(_ name: String) -> some View {
+    HStack {
+      Picker(
+        "Display",
+        selection: Binding(
+          get: { model.workspaceMonitorSelection(name) },
+          set: { model.setWorkspaceMonitor(name, identifier: $0) }
+        )
+      ) {
+        Text("Automatic").tag("")
+        ForEach(model.displays) { display in Text(display.label).tag(display.id) }
+        ForEach(1...max(8, model.displays.count), id: \.self) { position in
+          Text("Display position \(position)").tag("legacy-position:\(position)")
+        }
+        if let offline = model.disconnectedMonitorOption(for: name) {
+          Text(offline.label).tag(offline.id)
+        }
+        let legacy = model.workspaceMonitorSelection(name)
+        if let position = model.workspaceMonitorPosition(name), position > max(8, model.displays.count) {
+          Text("Display position \(position)").tag(legacy)
+        }
+      }
+      .labelsHidden()
+      if model.workspaceMonitorPosition(name) != nil {
+        WorkspacePositionField(name: name, model: model)
+      }
+    }
+  }
+
+  private func workspacesHeader(_ title: String, addsWorkspace: Bool) -> some View {
+    HStack {
+      SettingsSectionTitle(title, symbol: "rectangle.stack", color: .indigo)
+      Spacer()
+      if addsWorkspace {
+        Button {
+          newName = ""
+          isAddingWorkspace = true
+        } label: {
+          Image(systemName: "plus")
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Add named workspace")
+        .help("Add named workspace")
+      }
+    }
+  }
+
+  /// Moves live workspaces; named ones carry their order into `names`, which sets their shortcuts.
+  private func reorderLive(_ sources: [String], before destination: String?) {
+    guard let order = runtime.reorderLiveWorkspaces(sources, before: destination) else { return }
+    model.orderWorkspaceNames(like: order)
+  }
+
+  private func moveLive(_ workspace: SettingsWorkspaceItem, in monitor: SettingsWorkspaceMonitor, by offset: Int) {
+    let ids = monitor.workspaces.map(\.id)
+    guard let index = ids.firstIndex(of: workspace.id), ids.indices.contains(index + offset) else { return }
+    let destination = offset < 0 ? ids[index + offset] : ids.indices.contains(index + offset + 1) ? ids[index + offset + 1] : nil
+    reorderLive([workspace.id], before: destination)
+  }
+
+  /// A workspace as it is now: a named one with its settings, a temporary one by position and apps.
+  private func liveRow(_ workspace: SettingsWorkspaceItem, in monitor: SettingsWorkspaceMonitor) -> some View {
     let index = monitor.workspaces.firstIndex(of: workspace) ?? 0
-    let label = workspace.name ?? "Workspace \(index + 1)"
+    let named = workspace.name.flatMap { model.config.workspaces.names.contains($0) ? $0 : nil }
+    let label = named ?? "Workspace \(index + 1)"
     return HStack {
       if #available(macOS 27, *) {
         Image(systemName: "line.3.horizontal")
@@ -196,33 +251,52 @@ struct WorkspaceSettingsView: View {
           .help("Drag to reorder")
           .accessibilityHidden(true)
       }
-      Image(systemName: workspace.name.flatMap { model.config.workspaces.icons[$0] }.flatMap {
-        NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil ? nil : $0
-      } ?? (workspace.name == nil ? "square.dashed" : "square.grid.2x2"))
-        .frame(width: 20, height: 20)
-        .accessibilityHidden(true)
-      Text(label)
+      if let named {
+        WorkspaceIconPicker(name: named, model: model)
+        WorkspaceNameEditor(name: named, model: model)
+      } else {
+        Image(systemName: "square.dashed")
+          .foregroundStyle(.secondary)
+          .frame(width: 20, height: 20)
+          .help("Temporary workspace")
+          .accessibilityHidden(true)
+        Text(label)
+          .foregroundStyle(.secondary)
+          .help("Temporary: it ends once empty and left")
+      }
       if workspace.isActive {
         Text("Shown").font(.caption).foregroundStyle(.secondary)
       }
       Spacer()
       WorkspaceApplicationIcons(bundleIDs: workspace.applications)
+      if let named { displayControls(named) }
       if #available(macOS 27, *) {
         EmptyView()
       } else {
-        Button { runtime.moveLiveWorkspace(workspace.id, by: -1) } label: { Image(systemName: "chevron.up") }
+        Button { moveLive(workspace, in: monitor, by: -1) } label: { Image(systemName: "chevron.up") }
           .buttonStyle(.borderless)
           .disabled(index == 0)
           .help("Move workspace earlier")
-        Button { runtime.moveLiveWorkspace(workspace.id, by: 1) } label: { Image(systemName: "chevron.down") }
+        Button { moveLive(workspace, in: monitor, by: 1) } label: { Image(systemName: "chevron.down") }
           .buttonStyle(.borderless)
           .disabled(index == monitor.workspaces.count - 1)
           .help("Move workspace later")
       }
+      Button(role: .destructive) {
+        if let named {
+          workspaceToDelete = named
+        } else {
+          temporaryToDelete = (workspace.id, label, index == 0, !workspace.applications.isEmpty)
+        }
+      } label: {
+        Image(systemName: "trash")
+      }
+      .buttonStyle(.borderless)
+      .help(named == nil ? "Delete workspace" : "Delete named workspace")
     }
-    .accessibilityElement(children: .combine)
-    .accessibilityAction(named: Text("Move workspace earlier")) { runtime.moveLiveWorkspace(workspace.id, by: -1) }
-    .accessibilityAction(named: Text("Move workspace later")) { runtime.moveLiveWorkspace(workspace.id, by: 1) }
+    .id(named.map { AnyHashable(SettingsSearchAnchor.workspace($0)) } ?? AnyHashable(workspace.id))
+    .accessibilityAction(named: Text("Move workspace earlier")) { moveLive(workspace, in: monitor, by: -1) }
+    .accessibilityAction(named: Text("Move workspace later")) { moveLive(workspace, in: monitor, by: 1) }
   }
 
   private func addWorkspace() {
@@ -231,6 +305,21 @@ struct WorkspaceSettingsView: View {
       newName.trimmingCharacters(in: .whitespacesAndNewlines))
     {
       newName = ""
+    }
+  }
+}
+
+private struct LiveOrConfiguredReorder: ViewModifier {
+  let live: Bool
+  let configured: ([String], String?) -> Void
+  let liveMove: ([String], String?) -> Void
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if live {
+      content.modifier(SettingsReorderContainer(itemID: \SettingsWorkspaceItem.id, move: liveMove))
+    } else {
+      content.modifier(SettingsReorderContainer(itemID: \String.self, move: configured))
     }
   }
 }
