@@ -85,6 +85,17 @@ enum PresetKind {
     [25, 33, 50, 67, 75, 100].filter { Double($0) <= maximum && !Self.duplicates(Double($0), in: values) }
   }
 
+  /// The presets with one changed, or nil when that changes nothing. The editor's field commits its
+  /// value as the popover closes; saving that unchanged value would write back a preset just removed.
+  static func values(_ values: [Double], setting index: Int, to percentage: Double) -> [Double]? {
+    guard values.indices.contains(index), abs(values[index] * 100 - percentage) >= 0.005,
+      !duplicates(percentage, in: values, except: index)
+    else { return nil }
+    var values = values
+    values[index] = percentage / 100
+    return values
+  }
+
   /// A duplicate preset would stop the preset cycle on its first copy.
   static func duplicates(_ percentage: Double, in values: [Double], except index: Int? = nil) -> Bool {
     values.indices.contains { $0 != index && abs(values[$0] * 100 - percentage) < 0.5 }
