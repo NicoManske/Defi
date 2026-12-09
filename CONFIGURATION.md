@@ -275,6 +275,12 @@ workspace.
   app last left it, unless the app's other windows are all on another monitor.
 - Workspaces, focus, widths, and scroll positions survive a daemon restart
   within the same macOS login session.
+- Settings › Workspaces lists every workspace of each monitor as it is now,
+  temporary ones by position and their apps. Dragging moves them as
+  `move-workspace` does, for the login session; dragged named workspaces also
+  take that order in `names`, which sets their number shortcuts. Deleting a
+  temporary workspace moves its windows to the workspace before it, as
+  `remove-workspace` does; deleting a named one removes it from `names`.
 
 <details>
 <summary>Display affinity and reconnection</summary>
@@ -627,6 +633,8 @@ declared in `[workspaces].names`; rules cannot target dynamic positions.
 | `workspace <name>` or `focus-workspace-name <name>` | Focus a named workspace, on any monitor. | `mod-1` … `mod-9` for named ones |
 | `focus-workspace-previous` | Go back to the workspace this monitor showed before. | unset |
 | `reorder-workspace up\|down` | Move the active workspace up or down its monitor's stack. | `mod-shift-i` / `mod-shift-u`, `mod-shift-pageup` / `mod-shift-pagedown` |
+| `move-workspace <workspace> <position>` | Move a workspace, named or by its ID from `list-workspaces --json`, to a one-based position on its monitor, without showing it. The empty last workspace stays last. Not offered as a shortcut. | unset |
+| `remove-workspace <workspace>` | End a temporary workspace by its ID; its windows join the workspace before it, or after it for the first. Named workspaces end by leaving `names`. Not offered as a shortcut. | unset |
 | `move-workspace-to-monitor left\|right\|up\|down` | Move the active workspace to another monitor and remember it there. | unset |
 
 **Move columns and windows**
@@ -878,7 +886,8 @@ starts with the modifier held works on the display under the pointer:
   turns the taps off.
 - In the **Overview**, a three- or four-finger swipe scrolls the Overview,
   modifier or not: the same travel moves it as many columns and workspaces as
-  it moves the strip. Two-finger scrolling works there too.
+  it moves the strip. Two-finger scrolling works there too; with Command held,
+  it moves the whole Overview instead (see [`[overview]`](#overview)).
 - Every swipe follows the scroll direction set in System Settings > Trackpad:
   with **Natural scrolling** off, the strip and the workspaces move against
   your fingers, as two-finger scrolls do. The Overview gesture always opens
@@ -1061,6 +1070,18 @@ search_bar = true
 | `window_corner_radius` | `12` | `0` to `64` | Corner radius of window cards and their borders. |
 | `search_bar` | `true` | boolean | Keeps a search field above the cards. When `false`, the cards take the whole height and a field appears only while you type. |
 
+Pinching with two fingers zooms the Overview in and out around the pointer,
+from 10% to 90%, for as long as it stays open; the next one opens at `zoom`.
+
+A two-finger scroll that starts with Command held moves the whole Overview in
+any direction, diagonally too, while the windows keep their places: sideways,
+all workspaces move together, until none has a column left to show. The
+scroll's momentum keeps that mode after Command is released. Without Command,
+a sideways scroll moves only the strip under the pointer. Moving the selection
+with the keyboard brings the view back to its windows, and closing the Overview
+leaves every strip where it was.
+
+Each named workspace shows its name above its desktop; temporary ones show none.
 Opening the Overview zooms your windows out to their cards, and closing it zooms
 them back, with or without previews. Reduce Motion or
 `[animation].enabled = false` switches without zooming.

@@ -239,11 +239,30 @@ extension Daemon {
           columns: strip?.columns ?? [], focusedColumn: strip?.focused, stripWidth: strip?.width ?? 0)
       }
     let menuBarConfig = config.menuBar
+    let settingsMonitors = state.monitors
+      .sorted { (deskFrames[$0.id]?.x ?? 0) < (deskFrames[$1.id]?.x ?? 0) }
+      .map { monitor in
+        SettingsWorkspaceMonitor(
+          id: monitor.id.rawValue, name: state.monitorNames[monitor.id] ?? "Display",
+          workspaces: monitor.workspaces.filter { $0.kind != .trailing }.map { settingsItem($0, on: monitor) },
+          trailing: monitor.workspaces.last { $0.kind == .trailing }.map { settingsItem($0, on: monitor) })
+      }
     DispatchQueue.main.async { [menuBar] in
       menuBar.update(monitors: monitors, config: menuBarConfig)
+      DefiSettingsRuntimeStatus.shared.updateWorkspaces(settingsMonitors)
     }
     announceWorkspaceSwitch()
     publishWorkspaceStateIfNeeded()
+  }
+
+  private func settingsItem(_ workspace: Workspace, on monitor: Monitor) -> SettingsWorkspaceItem {
+    var applications: [String] = []
+    // The pinned column rides every workspace, so it is no workspace's own.
+    for windowID in workspace.columns.filter({ $0.pin == nil }).flatMap(\.windows) + workspace.floatingWindows {
+      if let appID = state.windows[windowID]?.appID, !applications.contains(appID) { applications.append(appID) }
+    }
+    return SettingsWorkspaceItem(id: workspace.id.rawValue, name: workspace.name,
+      isActive: workspace.id == monitor.activeWorkspace, applications: applications)
   }
 
   /// The active workspace's columns where its scroll is heading, so the item never redraws per animation frame.

@@ -43,13 +43,17 @@ public struct OverviewSnapshot: Equatable, Sendable {
 public struct OverviewViewport: Equatable, Sendable {
   public var workspaceOffset: Double
   public var horizontalOffsets: [WorkspaceID: Double]
+  /// Moves every ribbon sideways together, in display widths, leaving each strip's scrolling offset alone.
+  public var pan: Double
 
   public init(
     workspaceOffset: Double = 0,
-    horizontalOffsets: [WorkspaceID: Double] = [:]
+    horizontalOffsets: [WorkspaceID: Double] = [:],
+    pan: Double = 0
   ) {
     self.workspaceOffset = workspaceOffset
     self.horizontalOffsets = horizontalOffsets
+    self.pan = pan
   }
 }
 
@@ -80,7 +84,8 @@ public func interpolateOverviewViewport(
   }
   return OverviewViewport(
     workspaceOffset: workspaceOffset,
-    horizontalOffsets: horizontalOffsets
+    horizontalOffsets: horizontalOffsets,
+    pan: from.pan + (to.pan - from.pan) * progress
   )
 }
 
@@ -166,6 +171,7 @@ public func interpolateOverviewProjection(
       return OverviewWorkspaceProjection(
         workspaceID: targetWorkspace.workspaceID,
         label: targetWorkspace.label,
+        name: targetWorkspace.name,
         frame: interpolateOverviewRect(
           from: sourceWorkspace.frame,
           to: targetWorkspace.frame,
@@ -248,6 +254,8 @@ public struct OverviewProjection: Equatable, Sendable {
 public struct OverviewWorkspaceProjection: Equatable, Sendable {
   public let workspaceID: WorkspaceID
   public let label: String
+  /// A named workspace's name, shown above it; nil for a temporary one.
+  public let name: String?
   public let frame: Rect
   public let visibleFrame: Rect
   public let windows: [OverviewWindowProjection]
@@ -257,6 +265,7 @@ public struct OverviewWorkspaceProjection: Equatable, Sendable {
   public init(
     workspaceID: WorkspaceID,
     label: String? = nil,
+    name: String? = nil,
     frame: Rect,
     visibleFrame: Rect? = nil,
     windows: [OverviewWindowProjection],
@@ -265,6 +274,7 @@ public struct OverviewWorkspaceProjection: Equatable, Sendable {
   ) {
     self.workspaceID = workspaceID
     self.label = label ?? workspaceID.rawValue
+    self.name = name
     self.frame = frame
     self.visibleFrame = visibleFrame ?? frame
     self.windows = windows
@@ -392,7 +402,8 @@ public func projectOverview(
     )
     let visibleFrame = Rect(
       x: workspaceFrame.x
-        + (workspaceFrame.width - monitorFrame.width * contentScale) / 2,
+        + (workspaceFrame.width - monitorFrame.width * contentScale) / 2
+        - viewport.pan * monitorFrame.width * contentScale,
       y: workspaceFrame.y,
       width: monitorFrame.width * contentScale,
       height: workspaceFrame.height
@@ -470,6 +481,7 @@ public func projectOverview(
       OverviewWorkspaceProjection(
         workspaceID: originalWorkspace.id,
         label: originalWorkspace.name ?? String(workspaceIndex + 1),
+        name: originalWorkspace.kind == .named ? originalWorkspace.name : nil,
         frame: workspaceFrame,
         visibleFrame: visibleFrame,
         windows: projectedWindows,

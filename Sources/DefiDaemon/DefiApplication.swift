@@ -31,6 +31,9 @@ struct DefiDaemonMain: App {
         commandHandler: { command in NavigationActor.enqueue { daemon.handleMenuCommand(command) } }
       )
       DefiSettingsRuntimeStatus.shared.updateConfiguration(config)
+      DefiSettingsRuntimeStatus.shared.commandHandler = { command in
+        NavigationActor.enqueue { daemon.handleMenuCommand(command) }
+      }
       NavigationActor.enqueue { daemon.start() }
       MainActor.assumeIsolated {
         AppUpdater.shared.start { NavigationActor.enqueue { daemon.handleMenuCommand("quit") } }

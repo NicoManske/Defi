@@ -265,6 +265,17 @@ public let commandSpecs: [CommandSpec] = [
   layout("reorder-workspace", .workspace, .keywords( ["up", "down"])) { arguments, _ in
     .reorderWorkspace(try verticalDirection(arguments))
   },
+  // Settings and scripts name the workspace: positions shift as workspaces come and go.
+  layout("move-workspace", .workspace, .text(suggestions: []), isConfigurable: false) { arguments, _ in
+    let workspace = try argument(arguments, label: "workspace")
+    guard case .position(let position) = try workspacePosition(Array(arguments.dropFirst())) else {
+      throw CommandParseError.missingArgument("position")
+    }
+    return .moveWorkspace(WorkspaceID(rawValue: workspace), toPosition: position)
+  },
+  layout("remove-workspace", .workspace, .text(suggestions: []), isConfigurable: false) { arguments, _ in
+    .removeWorkspace(WorkspaceID(rawValue: try argument(arguments, label: "workspace")))
+  },
   layout("move-workspace-to-monitor", .monitor, .keywords( ["left", "right", "up", "down"])) { arguments, _ in
     .moveWorkspaceToMonitor(try spatialDirection(arguments))
   },

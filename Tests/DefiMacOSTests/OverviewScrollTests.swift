@@ -86,6 +86,63 @@ struct OverviewScrollTests {
   }
 
   @Test
+  func `A free pan moves both axes at once and leaves every strip where it is`() {
+    let size = NSSize(width: 1_512, height: 900)
+    func scrolled(_ delta: NSPoint, precise: Bool = true, from start: OverviewViewport = OverviewViewport(
+      horizontalOffsets: [workspaceID: 0.5])) -> OverviewViewport {
+      overviewViewportAfterScroll(start, delta: delta, hasPreciseScrollingDeltas: precise, viewSize: size,
+        activeWorkspaceIndex: 1, workspaceCount: 9, horizontalWorkspaceID: nil, maximumHorizontalOffset: nil,
+        panRange: -0.5...2)
+    }
+    let diagonal = scrolled(overviewScrollDelta(travelX: -scrollPanWidthTravel / 2,
+      travelY: -scrollPanWorkspaceTravel, viewSize: size, zoom: 0.5))
+    #expect(abs(diagonal.pan - 0.5) < 1e-9)
+    #expect(abs(diagonal.workspaceOffset - 1) < 1e-9)
+    #expect(diagonal.horizontalOffsets == [workspaceID: 0.5])
+    #expect(scrolled(NSPoint(x: 100_000, y: 0)).pan == -0.5)
+    #expect(scrolled(NSPoint(x: -100_000, y: 0)).pan == 2)
+    // A wheel keeps to one axis per notch.
+    let wheel = scrolled(NSPoint(x: -3, y: -20), precise: false)
+    #expect(wheel.pan == 0 && wheel.workspaceOffset > 0)
+    // Out of range after a layout change, it only moves inward.
+    #expect(scrolled(NSPoint(x: -1, y: 0), from: OverviewViewport(pan: 3)).pan == 3)
+    #expect(overviewPanRange(strips: [(offset: 0.5, maximum: 2), (offset: 0, maximum: 0.25)]) == -0.5...1.5)
+    #expect(overviewPanRange(strips: []) == 0...0)
+  }
+
+  @Test(arguments: [(0.5, 0.25), (0.5, 0.8), (0.3, 0.6)])
+  func `A pinch keeps the card under the pointer in place`(zoom: (from: Double, to: Double)) {
+    let monitorID = MonitorID(rawValue: 1)
+    let display = Rect(x: 0, y: 0, width: 1_512, height: 900)
+    let ids = (1...6).map { WindowID(rawValue: UInt64($0)) }
+    let workspaces = (0..<3).map { index in
+      Workspace(id: WorkspaceID(rawValue: "\(index)"), columns: ids[(index * 2)..<(index * 2 + 2)]
+        .map { Column(window: $0, width: .fraction(0.6)) })
+    }
+    let snapshot = OverviewSnapshot(
+      monitors: [Monitor(id: monitorID, workspaces: workspaces, activeWorkspace: workspaces[1].id)],
+      monitorFrames: [monitorID: display],
+      windows: Dictionary(uniqueKeysWithValues: ids.map {
+        ($0, Window(id: $0, appID: "app", title: "window", frame: display))
+      }))
+    let bounds = NSRect(x: 0, y: 60, width: 1_512, height: 840)
+    func project(_ viewport: OverviewViewport, _ zoom: Double) -> OverviewProjection {
+      projectOverview(snapshot: snapshot, monitorID: monitorID,
+        bounds: Rect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: bounds.height),
+        viewport: viewport, layout: LayoutSettings(), zoom: zoom, includeOffscreenContent: true)
+    }
+    let before = OverviewViewport(workspaceOffset: 0.3, pan: 0.1)
+    let card = project(before, zoom.from).workspaces[2].windows[1]
+    let pointer = NSPoint(x: card.frame.x + card.frame.width * 0.3, y: card.frame.y + card.frame.height * 0.7)
+    let after = overviewViewportAfterZoom(before, from: zoom.from, to: zoom.to, anchor: pointer, bounds: bounds,
+      monitorSize: NSSize(width: display.width, height: display.height), activeWorkspaceIndex: 1,
+      workspaceCount: 3, panRange: -10...10)
+    let zoomed = project(after, zoom.to).workspaces[2].windows[1]
+    #expect(abs((pointer.x - zoomed.frame.x) / zoomed.frame.width - 0.3) < 1e-9)
+    #expect(abs((pointer.y - zoomed.frame.y) / zoomed.frame.height - 0.7) < 1e-9)
+  }
+
+  @Test
   func `Moving a selection clamps its source ribbon and discards the stale target`() {
     let sourceWorkspaceID = WorkspaceID(rawValue: "dev")
     let transition = overviewViewportTransitionAfterSelectionAlignment(

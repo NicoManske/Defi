@@ -58,6 +58,10 @@ public enum Command: Equatable, Codable, Sendable {
   case moveColumnToWorkspace(WorkspaceTarget, follow: Bool)
   case moveWindowToWorkspaceTarget(WorkspaceTarget, follow: Bool)
   case reorderWorkspace(Direction)
+  /// Moves any workspace but the trailing one to a one-based position on its own monitor.
+  case moveWorkspace(WorkspaceID, toPosition: Int)
+  /// Ends a temporary workspace; its windows join the workspace before it.
+  case removeWorkspace(WorkspaceID)
   case moveWorkspaceToMonitor(Direction)
   case focusMonitor(Direction)
   case cycleWidth(Direction)
@@ -108,6 +112,8 @@ public enum Command: Equatable, Codable, Sendable {
       return CommandEffects(
         resizesManagedLayout: true, activatesWorkspace: true, movesWindowsAcrossMonitors: true,
         followsWindowMove: true)
+    case .removeWorkspace:
+      return CommandEffects(resizesManagedLayout: true, activatesWorkspace: true, movesWindowBetweenWorkspaces: true)
     case .moveColumnToWorkspace(_, follow: true), .moveWindowToWorkspaceTarget(_, follow: true):
       return CommandEffects(
         activatesWorkspace: true, movesWindowBetweenWorkspaces: true,
@@ -126,7 +132,7 @@ public enum Command: Equatable, Codable, Sendable {
       return CommandEffects(explicitlyFocusesFloating: true)
     case .focusColumn, .focusColumnOrMonitor, .moveColumnOrToMonitor, .focusWindow,
       .focusWindowOrWorkspace, .moveWindowOrToWorkspace, .focusWindowPrevious, .recentWindows, .centerColumn,
-      .centerVisibleColumns, .activateWindow, .reorderWorkspace, .toggleCheatsheet,
+      .centerVisibleColumns, .activateWindow, .reorderWorkspace, .moveWorkspace, .toggleCheatsheet,
       .toggleOverview, .openSettings, .spawnShell, .closeWindow:
       return CommandEffects()
     }
