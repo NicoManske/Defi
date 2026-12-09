@@ -95,12 +95,16 @@ public final class DefiSettingsRuntimeStatus {
 public struct SettingsWorkspaceMonitor: Equatable, Identifiable, Sendable {
   public let id: UInt64
   public let name: String
+  /// The workspaces that can move, in their order.
   public let workspaces: [SettingsWorkspaceItem]
+  /// The empty workspace every monitor keeps last; it never moves.
+  public let trailing: SettingsWorkspaceItem?
 
-  public init(id: UInt64, name: String, workspaces: [SettingsWorkspaceItem]) {
+  public init(id: UInt64, name: String, workspaces: [SettingsWorkspaceItem], trailing: SettingsWorkspaceItem? = nil) {
     self.id = id
     self.name = name
     self.workspaces = workspaces
+    self.trailing = trailing
   }
 }
 

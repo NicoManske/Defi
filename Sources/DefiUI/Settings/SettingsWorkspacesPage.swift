@@ -39,8 +39,11 @@ struct WorkspaceSettingsView: View {
               liveRow(workspace, in: monitor)
             }
             .settingsReorderable()
+            if let trailing = monitor.trailing {
+              trailingRow(trailing, position: monitor.workspaces.count + 1)
+            }
             if offset == runtime.workspaceMonitors.count - 1 {
-              Text("Named workspaces stay, and their order sets their number shortcuts. Temporary ones end once empty and left, or when you delete them; their windows then join the workspace before.")
+              Text("Named workspaces stay, and their order sets their number shortcuts. Temporary ones end once empty and left, or when you delete them; their windows then join the workspace before. The last one is always empty: a window there makes it temporary and adds a new empty one.")
                 .settingsNote()
             }
           } header: {
@@ -237,6 +240,29 @@ struct WorkspaceSettingsView: View {
     guard let index = ids.firstIndex(of: workspace.id), ids.indices.contains(index + offset) else { return }
     let destination = offset < 0 ? ids[index + offset] : ids.indices.contains(index + offset + 1) ? ids[index + offset + 1] : nil
     reorderLive([workspace.id], before: destination)
+  }
+
+  /// The empty workspace at the end: shown so the list matches the desktop, but it neither moves nor goes.
+  private func trailingRow(_ workspace: SettingsWorkspaceItem, position: Int) -> some View {
+    HStack {
+      if #available(macOS 27, *) {
+        Image(systemName: "line.3.horizontal").hidden().accessibilityHidden(true)
+      }
+      Image(systemName: "plus.square.dashed")
+        .foregroundStyle(.tertiary)
+        .frame(width: 20, height: 20)
+        .accessibilityHidden(true)
+      Text("Workspace \(position)")
+        .foregroundStyle(.tertiary)
+      Text("Empty").font(.caption).foregroundStyle(.tertiary)
+      if workspace.isActive {
+        Text("Shown").font(.caption).foregroundStyle(.secondary)
+      }
+      Spacer()
+      WorkspaceApplicationIcons(bundleIDs: workspace.applications)
+    }
+    .help("Defi keeps one empty workspace at the end of every display")
+    .accessibilityElement(children: .combine)
   }
 
   /// A workspace as it is now: a named one with its settings, a temporary one by position and apps.
