@@ -53,6 +53,7 @@ public final class HotKeyManager {
   private let tapReenabledHandler: TapReenabledHandler
   private let closeIntentHandler: CloseIntentHandler
   private let overviewHandler: @Sendable (OverviewKeyAction) -> Void
+  private let windowSearchHandler: @Sendable (WindowSearchKey) -> Void
   private let overviewSwipeHandler: @Sendable (OverviewSwipeEvent) -> Void
   private let cheatsheetHandler: @NavigationActor @Sendable (CheatsheetInput) -> Void
   private let cheatsheetModifierBits: UInt64?
@@ -105,6 +106,7 @@ public final class HotKeyManager {
     tapReenabledHandler: @escaping TapReenabledHandler = { _ in },
     closeIntentHandler: @escaping CloseIntentHandler = { _, _ in },
     overviewHandler: @escaping @Sendable (OverviewKeyAction) -> Void = { _ in },
+    windowSearchHandler: @escaping @Sendable (WindowSearchKey) -> Void = { _ in },
     overviewSwipeHandler: @escaping @Sendable (OverviewSwipeEvent) -> Void = { _ in },
     cheatsheetHandler: @escaping @NavigationActor @Sendable (CheatsheetInput) -> Void = { _ in },
     scrollGestureHandler: ScrollGestureHandler? = nil,
@@ -122,6 +124,7 @@ public final class HotKeyManager {
     self.tapReenabledHandler = tapReenabledHandler
     self.closeIntentHandler = closeIntentHandler
     self.overviewHandler = overviewHandler
+    self.windowSearchHandler = windowSearchHandler
     self.overviewSwipeHandler = overviewSwipeHandler
     self.cheatsheetHandler = cheatsheetHandler
     cheatsheetModifierBits = try? Key(
@@ -193,6 +196,7 @@ public final class HotKeyManager {
     let tapReenabledHandler = self.tapReenabledHandler
     let closeIntentHandler = self.closeIntentHandler
     let overviewHandler = self.overviewHandler
+    let windowSearchHandler = self.windowSearchHandler
     let cheatsheetHandler = self.cheatsheetHandler
     let scrollGestureHandler = self.scrollGestureHandler
     let context = InputMonitor(
@@ -223,6 +227,9 @@ public final class HotKeyManager {
     } deliverOverview: { action in
       // Off the navigation queue, so Overview keys never wait for AX work and keep their order.
       overviewHandler(action)
+    } deliverWindowSearch: { key in
+      // Off the navigation queue too: typing never waits for layout work.
+      windowSearchHandler(key)
     } deliverPointerMotion: { invocation in
       // Flushed on the navigation queue already.
       NavigationActor.assumeIsolated { pointerMotionHandler?(invocation) }
@@ -317,6 +324,10 @@ public final class HotKeyManager {
     context?.setRecentWindowsOpen(open)
   }
 
+  public func setWindowSearchOpen(_ open: Bool) {
+    context?.setWindowSearchOpen(open)
+  }
+
   public func stop() {
     registration?.stop()
     registration = nil
@@ -373,6 +384,9 @@ final class InputMonitor: @unchecked Sendable {
   private var cheatsheetVisible = false
   /// Escape cancels the recent windows switcher while it is open.
   private var recentWindowsOpen = false
+  /// Typed keys go to the window search while it is open.
+  private var windowSearchOpen = false
+  private let deliverWindowSearch: @Sendable (WindowSearchKey) -> Void
   /// Modifiers that keep a switcher opened by a shortcut open; tap thread only.
   private var recentWindowsHoldBits: UInt64?
   private let cheatsheetModifierBits: UInt64?
@@ -414,6 +428,7 @@ final class InputMonitor: @unchecked Sendable {
     deliverScrollGesture: @escaping @Sendable (ScrollGestureAction) -> Void = { _ in },
     deliver: @escaping @Sendable (HotKeyInvocation) -> Void,
     deliverOverview: @escaping @Sendable (OverviewKeyAction) -> Void,
+    deliverWindowSearch: @escaping @Sendable (WindowSearchKey) -> Void = { _ in },
     deliverPointerMotion: @escaping @Sendable (PointerMotionInvocation) -> Void,
     tapReenabled: @escaping @Sendable (TimeInterval) -> Void,
     closeIntent: @escaping @Sendable (TimeInterval, pid_t?) -> Void = { _, _ in },
@@ -440,6 +455,7 @@ final class InputMonitor: @unchecked Sendable {
     self.tracksPointerWindowTransitions = tracksPointerWindowTransitions
     self.deliver = deliver
     self.deliverOverview = deliverOverview
+    self.deliverWindowSearch = deliverWindowSearch
     self.deliverPointerMotion = deliverPointerMotion
     self.tapReenabled = tapReenabled
     self.closeIntent = closeIntent
@@ -699,8 +715,10 @@ final class InputMonitor: @unchecked Sendable {
     let cheatsheetVisible = cheatsheetVisible
     let bindings = bindings
     let closeWindowKeyCode = closeWindowKeyCodes.close
+    let windowSearchOpen = windowSearchOpen
     lock.unlock()
     if cheatsheetVisible && code == 53 { return Unmanaged.passUnretained(event) }
+    if windowSearchOpen, bindings[key] == nil { return Unmanaged.passUnretained(event) }
     if overviewModeEnabled,
       event.flags.contains(.maskCommand), code == Self.commandTabKeyCode {
       deliverOverview(.cancel)
@@ -809,8 +827,25 @@ final class InputMonitor: @unchecked Sendable {
     if targetPID == getpid(), textInputFocused() { return Unmanaged.passUnretained(event) }
     let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
     let key = Key(code: code, flags: event.flags.rawValue)
-    let (overview, cheatsheet, bindings, closeWindowKeyCode, recentWindows) = lock.withLock {
-      (overviewModeEnabled, cheatsheetVisible, self.bindings, closeWindowKeyCodes.close, recentWindowsOpen)
+    let (overview, cheatsheet, bindings, closeWindowKeyCode, recentWindows, windowSearch) = lock.withLock {
+      (overviewModeEnabled, cheatsheetVisible, self.bindings, closeWindowKeyCodes.close, recentWindowsOpen,
+        windowSearchOpen)
+    }
+    // Typed keys go to the search, never to the app beneath; bound keys keep their command.
+    if windowSearch, bindings[key] == nil {
+      if event.flags.contains(.maskCommand), code == Self.commandTabKeyCode {
+        deliverWindowSearch(.cancel)
+        return Unmanaged.passUnretained(event)
+      }
+      if let searchKey = windowSearchKey(
+        keyCode: code, modifierBits: key.modifierBits, characters: typedCharacters(event)) {
+        capturedModifierReleaseState.reset()
+        recordGeneralUserInput(type: type, event: event, isDefiTextInput: false)
+        userInputTracker.recordCapturedCommand(at: Double(event.timestamp) / 1_000_000_000)
+        lock.withLock { captured += 1 }
+        deliverWindowSearch(searchKey)
+        return nil
+      }
     }
     // Taken before the passive tap, so a held mod with an arrow never reaches its binding.
     if recentWindows {
@@ -974,6 +1009,10 @@ final class InputMonitor: @unchecked Sendable {
 
   func setRecentWindowsOpen(_ open: Bool) {
     lock.withLock { recentWindowsOpen = open }
+  }
+
+  func setWindowSearchOpen(_ open: Bool) {
+    lock.withLock { windowSearchOpen = open }
   }
 
   func setOverviewModeEnabled(_ enabled: Bool) {

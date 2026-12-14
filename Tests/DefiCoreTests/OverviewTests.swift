@@ -281,6 +281,25 @@ struct OverviewTests {
   }
 
   @Test
+  func `Window search ranks names over pages and recency breaks ties`() {
+    let ids = (1...5).map { WindowID(rawValue: UInt64($0)) }
+    // Most recently focused first.
+    let candidates = [
+      WindowSearchCandidate(windowID: ids[0], title: "Notes about Safari", appName: "Notes", appID: "com.apple.Notes"),
+      WindowSearchCandidate(windowID: ids[1], title: "Apple", appName: "Safari", appID: "com.apple.Safari"),
+      WindowSearchCandidate(windowID: ids[2], title: "GitHub", appName: "Safari", appID: "com.apple.Safari"),
+      WindowSearchCandidate(windowID: ids[3], title: "Café menu", appName: "Preview", appID: "com.apple.Preview"),
+      WindowSearchCandidate(windowID: ids[4], title: "main.swift", appName: "Xcode", appID: "com.apple.dt.Xcode"),
+    ]
+    #expect(windowSearchResults(query: "safari", candidates: candidates) == [ids[1], ids[2], ids[0]])
+    #expect(windowSearchResults(query: "saf git", candidates: candidates) == [ids[2]])
+    #expect(windowSearchResults(query: "CAFE", candidates: candidates) == [ids[3]], "accents and case fold")
+    #expect(windowSearchResults(query: "dt.xcode", candidates: candidates) == [ids[4]], "the bundle ID matches too")
+    #expect(windowSearchResults(query: "  ", candidates: candidates).isEmpty)
+    #expect(windowSearchResults(query: "zzz", candidates: candidates).isEmpty)
+  }
+
+  @Test
   func `Only named workspaces carry a name to show`() {
     let workspaces = [Workspace(id: WorkspaceID(rawValue: "dev")),
       Workspace(id: WorkspaceID(rawValue: "__defi_dynamic_1"), kind: .ordinary)]

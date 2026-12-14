@@ -677,6 +677,59 @@ public func overviewNeighbor(
   return candidates.first(where: survivors.contains)
 }
 
+/// A window the window search can find, with the names it is searched by.
+public struct WindowSearchCandidate: Equatable, Sendable {
+  public let windowID: WindowID
+  public let title: String
+  public let appName: String
+  public let appID: String
+
+  public init(windowID: WindowID, title: String, appName: String, appID: String) {
+    self.windowID = windowID
+    self.title = title
+    self.appName = appName
+    self.appID = appID
+  }
+}
+
+/// The windows whose title, app name or bundle ID holds every word of `query`, as the Overview
+/// filter matches, best first. `candidates` come most recently focused first, which breaks ties.
+public func windowSearchResults(query: String, candidates: [WindowSearchCandidate]) -> [WindowID] {
+  windowSearchRanked(query: query, candidates: candidates.map {
+    (id: $0.windowID, title: $0.title, appName: $0.appName, appID: $0.appID)
+  })
+}
+
+/// The window search's ranking for anything with a title, an app name and an ID, such as an app.
+public func windowSearchRanked<ID>(
+  query: String, candidates: [(id: ID, title: String, appName: String, appID: String)]
+) -> [ID] {
+  let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+  let words = query.split(whereSeparator: \.isWhitespace).map { $0.folding(options: options, locale: nil) }
+  guard !words.isEmpty else { return [] }
+  func fold(_ text: String) -> String { text.folding(options: options, locale: nil) }
+  /// How well one word sits in one name: the whole name, its start, a word's start, anywhere.
+  func score(_ word: String, in name: String) -> Double {
+    guard !name.isEmpty, let range = name.range(of: word) else { return 0 }
+    if name == word { return 4 }
+    if range.lowerBound == name.startIndex { return 3 }
+    return name[name.index(before: range.lowerBound)].isLetter || name[name.index(before: range.lowerBound)].isNumber
+      ? 1 : 2
+  }
+  let scored = candidates.enumerated().compactMap { offset, candidate -> (ID, Double, Int)? in
+    let (title, app, appID) = (fold(candidate.title), fold(candidate.appName), fold(candidate.appID))
+    var total = 0.0
+    for word in words {
+      // The app's name weighs a little more: "safari" means Safari, not a page about it.
+      let best = max(score(word, in: title), score(word, in: app) * 1.25, appID.contains(word) ? 0.5 : 0)
+      guard best > 0 else { return nil }
+      total += best
+    }
+    return (candidate.id, total, offset)
+  }
+  return scored.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 < $1.2 }.map(\.0)
+}
+
 /// Whether every word of a type-to-filter query appears in `text`, ignoring case, accents and width.
 public func overviewFilterMatches(query: String, text: String) -> Bool {
   query.split(whereSeparator: \.isWhitespace).allSatisfy {

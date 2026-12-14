@@ -456,6 +456,7 @@ extension Daemon {
     await accessibilityPermissionMonitor.stop()
     handleCheatsheetInput(.dismiss)
     closeRecentWindows()
+    closeWindowSearch()
     configReloadTask?.cancel()
     await configWatcher?.stop()
     timer?.cancel()

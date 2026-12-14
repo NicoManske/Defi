@@ -103,6 +103,42 @@ struct OverviewHotKeyTests {
   }
 
   @Test
+  func windowSearchTakesTypingAndItsKeysButLeavesBoundAndCommandKeys() throws {
+    let toggle = try Key(accelerator: "ctrl-alt-space", aliases: [:])
+    let keys = Mutex<[WindowSearchKey]>([])
+    let invocations = HotKeyInvocationRecorder()
+    let context = InputMonitor(
+      bindings: [toggle: "toggle-window-search"], userInputTracker: UserInputTracker(),
+      pointerMotionTracker: PointerMotionTracker(), tracksPointerWindowTransitions: false,
+      deliver: { invocations.append($0) }, deliverOverview: { _ in },
+      deliverWindowSearch: { key in keys.withLock { $0.append(key) } },
+      deliverPointerMotion: { _ in }, tapReenabled: { _ in })
+    context.setHotKeysRegistered(true)
+    func intercepted(_ code: CGKeyCode, _ text: String, _ flags: CGEventFlags = []) throws -> Bool {
+      let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true))
+      event.flags = flags
+      event.keyboardSetUnicodeString(stringLength: text.utf16.count, unicodeString: Array(text.utf16))
+      let taken = context.intercept(type: .keyDown, event: event) == nil
+      if !taken { _ = context.handle(type: .keyDown, event: event) }
+      return taken
+    }
+    #expect(try !intercepted(0, "a"), "Closed, the search takes no keys")
+    context.setWindowSearchOpen(true)
+    #expect(try intercepted(0, "a"))
+    #expect(try intercepted(49, " "))
+    #expect(try intercepted(51, "\u{8}"))
+    #expect(try intercepted(124, "\u{F703}"))
+    #expect(try intercepted(125, "\u{F701}"))
+    #expect(try intercepted(48, "\t", .maskShift))
+    #expect(try intercepted(36, "\r"))
+    #expect(try intercepted(53, "\u{1B}"))
+    #expect(try !intercepted(8, "c", .maskCommand), "Command-C stays the app's")
+    #expect(try !intercepted(toggle.code, " ", [.maskControl, .maskAlternate]), "The shortcut toggles it closed")
+    #expect(keys.withLock { $0 } == [.text("a"), .text(" "), .deleteBackward, .right, .down, .left, .confirm, .cancel])
+    #expect(invocations.commands == ["toggle-window-search"])
+  }
+
+  @Test
   func capturedShortcutIsKnownBeforeItsPressCountsAsInput() throws {
     let key = try Key(accelerator: "ctrl-alt-left", aliases: [:])
     let tracker = UserInputTracker()

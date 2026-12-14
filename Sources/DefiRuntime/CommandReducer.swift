@@ -548,7 +548,7 @@ public func reduce(
       if !state.monitors[monitorIndex].workspaces[index].floatingWindows.isEmpty {
         state.monitors[monitorIndex].workspaces[index].focusedLayer = .floating
       }
-    case .activateWindow, .toggleOverview, .toggleCheatsheet, .openSettings, .recentWindows:
+    case .activateWindow, .toggleOverview, .toggleWindowSearch, .toggleCheatsheet, .openSettings, .recentWindows:
       break
     case .spawnShell, .closeWindow:
       break
@@ -745,7 +745,7 @@ private func commandMutatesNativeFullscreenSelection(_ command: Command) -> Bool
     true
   case .focusColumn, .focusColumnOrMonitor, .focusFloating, .focusWindow, .focusWindowOrWorkspace,
     .focusWindowPrevious, .focusWindowID, .switchWorkspace, .focusWorkspace, .focusMonitor,
-    .activateFloating, .activateWindow, .toggleOverview, .toggleCheatsheet, .openSettings,
+    .activateFloating, .activateWindow, .toggleOverview, .toggleWindowSearch, .toggleCheatsheet, .openSettings,
     .recentWindows, .spawnShell, .closeWindow, .toggleScratchpad:
     false
   }

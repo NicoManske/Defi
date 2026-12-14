@@ -10,6 +10,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
   case appearance = "Appearance"
   case menuBar = "Menu Bar"
   case workspaces = "Workspaces"
+  case windowSearch = "Window Search"
   case appRules = "App Rules"
   case about = "About"
 
@@ -76,6 +77,15 @@ enum SettingsOption: String, CaseIterable, Sendable {
   case windowPreviews
   case overviewSearchBar
   case namedWorkspaces
+  case windowSearchColumns
+  case windowSearchRows
+  case windowSearchCardScale
+  case windowSearchOpacity
+  case windowSearchPosition
+  case windowSearchSwitchCountdown
+  case windowSearchSwitchSeconds
+  case windowSearchLaunchCountdown
+  case windowSearchLaunchSeconds
   case defaultWorkspace
   case workspaceNameOnSwitch
   case addAppRule
@@ -150,6 +160,15 @@ enum SettingsOption: String, CaseIterable, Sendable {
     case .windowPreviews: (.appearance, "Show optional window previews", "overview.window_previews screen recording")
     case .overviewSearchBar: (.appearance, "Show search bar", "overview.search_bar filter type to filter")
     case .namedWorkspaces: (.workspaces, "Workspaces", "workspaces.names named workspace name rename reorder order move add delete temporary dynamic")
+    case .windowSearchColumns: (.windowSearch, "Columns", "window_search.columns window search spotlight grid width size")
+    case .windowSearchRows: (.windowSearch, "Rows", "window_search.rows window search spotlight grid height size")
+    case .windowSearchCardScale: (.windowSearch, "Card size", "window_search.card_scale window search preview size scale")
+    case .windowSearchOpacity: (.windowSearch, "Background opacity", "window_search.opacity window search transparency glass")
+    case .windowSearchPosition: (.windowSearch, "Position from the top", "window_search.vertical_position window search spotlight place height top center")
+    case .windowSearchSwitchCountdown: (.windowSearch, "Switch when typing stops", "window_search.switch_countdown timer countdown window app focus")
+    case .windowSearchSwitchSeconds: (.windowSearch, "Switch after", "window_search.switch_countdown_seconds timer countdown seconds")
+    case .windowSearchLaunchCountdown: (.windowSearch, "Open apps when typing stops", "window_search.launch_countdown timer countdown launch open app")
+    case .windowSearchLaunchSeconds: (.windowSearch, "Open after", "window_search.launch_countdown_seconds timer countdown seconds launch")
     case .defaultWorkspace: (.workspaces, "Default workspace", "workspaces.default startup workspace")
     case .workspaceNameOnSwitch: (.workspaces, "Show the workspace name when switching", "workspaces.show_name_on_switch hud overlay announce lost")
     case .addAppRule: (.appRules, "Add App Rule", "rules application rule add")

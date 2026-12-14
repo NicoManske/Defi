@@ -617,6 +617,7 @@ declared in `[workspaces].names`; rules cannot target dynamic positions.
 | `focus-window-previous` | Go back to the window focused before this one, on any workspace or monitor. | unset |
 | `recent-windows next\|previous` | Open the recent windows switcher, or move its selection forward or backward, wrapping. | `mod-tab` / `mod-shift-tab` |
 | `recent-windows confirm\|cancel` | Focus the selected window and close the switcher, or close it without changing anything. | unset |
+| `toggle-window-search` | Open the window search, or close it without choosing. | `mod-space` |
 | `focus-floating previous\|next` | Focus the previous or next floating window, wrapping. | `mod-shift-comma` / `mod-shift-period` |
 | `focus-floating first\|last` | Focus the first or last floating window. | unset |
 | `activate-floating` | Select the floating layer and bring its selected window forward. | `mod-shift-v` |
@@ -738,6 +739,41 @@ opens the cheat sheet. Any other command, the Overview, a display change, or
 locking the screen closes the switcher without choosing. While the Overview is
 open, `recent-windows next` and `previous` fail. From the CLI, `recent-windows
 next` opens the switcher until `recent-windows confirm` or `cancel`.
+
+**Window search.** `mod-space` opens a search field on the active monitor, like
+Spotlight, above a grid of every managed window on every workspace and monitor,
+most recently focused first. Typing narrows the grid to the windows whose
+title, app name, or bundle ID holds every word, as the Overview filter matches,
+the app name and the start of a name counting most, then the most recently
+focused. The first card is selected; the arrows move the selection through the
+grid, Tab and Shift-Tab step through it in order, and the grid scrolls with the
+selection or the mouse wheel. Return or a click on a card focuses its window
+like `focus-window-id`, switching workspace or monitor as needed. Once you have
+typed, so does doing nothing: the selected card's border, in the focused border
+color, runs out clockwise over 5 seconds, then its window is focused. Each key
+starts the countdown again; before typing, or with nothing matching, it waits.
+[`[window_search]`](#window_search) sets the grid's size and the countdowns.
+
+Once you type, matching apps follow the windows under an "Apps" heading, on
+rows of their own, found by their name or bundle ID. When no window matches,
+the apps come first and the first is selected. Choosing an app opens it as the
+Dock does: one that runs comes forward. By default the countdown never opens an
+app that is not running; a running one comes forward as a window would.
+The apps are those in `/Applications`, `~/Applications`, `/System/Applications`
+and their subfolders one level down, and Finder, read again in the background
+each time the search opens. As in Spotlight, the field writes on the
+selected window's name after what you typed: the rest of the app name or title
+your query starts, then the other. Delete and Option-Delete edit
+the query. Escape, `mod-space`, any other shortcut, a click outside, or opening
+the Overview close the search without choosing.
+
+The search never takes focus: typed keys reach it, not the app beneath, while
+Command shortcuts keep working. Cards show the same pictures as the recent
+windows switcher, or app icons without Screen Recording. It is unavailable
+while the Overview is open, which has its own type-to-filter. macOS can give
+Control-Option-Space to "Select next source in Input menu" (Keyboard ›
+Keyboard Shortcuts › Input Sources); Settings then shows the shortcut as held
+by another app, and another binding for `toggle-window-search` works instead.
 
 `focus-window-or-workspace` gives the new workspace its remembered selection. It
 also switches workspace with no tiled window selected, stops at the first
@@ -1144,6 +1180,41 @@ sharing one app or window normally does not include Defi's overlay.
 
 </details>
 
+## `[window_search]`
+
+The size of the window search (`mod-space`, see [Commands](#commands)) and the
+countdowns that choose once you stop typing.
+Settings › Window Search edits the same values, with a preview of the grid.
+
+```toml
+[window_search]
+columns = 4
+rows = 2
+card_scale = 1.0
+opacity = 1.0
+switch_countdown = true
+switch_countdown_seconds = 5
+launch_countdown = false
+launch_countdown_seconds = 5
+vertical_position = 0.2
+```
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `columns` | `4` | `3` to `6` | Cards per row. |
+| `rows` | `2` | `1` to `4` | Rows in view; the top of the next one peeks out, and the grid scrolls beyond them. |
+| `card_scale` | `1.0` | `0.6` to `1.5` | Size of the cards; with `columns`, it sets the panel's width. |
+| `opacity` | `1.0` | `0.3` to `1.0` | Opacity of the panel's background; the cards stay opaque. Reduce Transparency keeps it solid. |
+| `vertical_position` | `0.2` | `0.0` to `0.8` | Where the field sits: its top this share of the display's height below the menu bar, about where Spotlight opens by default. A panel too tall for that place moves up until it fits. |
+| `switch_countdown` | `true` | boolean | Once typing stops, focuses the selected window or brings the selected running app forward. |
+| `switch_countdown_seconds` | `5` | `1` to `30` | How long that countdown lasts. |
+| `launch_countdown` | `false` | boolean | Once typing stops, opens the selected app that is not running. |
+| `launch_countdown_seconds` | `5` | `1` to `30` | How long that countdown lasts. |
+
+The countdown border takes `[decorations.borders].color`, the focused window's
+border color, also with borders off. Changes apply the next time the search
+opens. Builds before this table ignore it.
+
 ## `[decorations.borders]`
 
 Borders around visible tiled windows, and the dim over unfocused ones.
@@ -1472,6 +1543,17 @@ window_previews = true
 window_corner_radius = 12
 search_bar = true
 
+[window_search]
+columns = 4
+rows = 2
+card_scale = 1.0
+opacity = 1.0
+switch_countdown = true
+switch_countdown_seconds = 5
+launch_countdown = false
+launch_countdown_seconds = 5
+vertical_position = 0.2
+
 [decorations.borders]
 enabled = true
 width = 4
@@ -1535,6 +1617,7 @@ names = []
 "mod-shift-comma" = "focus-floating previous"
 "mod-shift-period" = "focus-floating next"
 "mod-o" = "toggle-overview"
+"mod-space" = "toggle-window-search"
 "mod-tab" = "recent-windows next"
 "mod-shift-tab" = "recent-windows previous"
 "mod-shift-slash" = "toggle-cheatsheet"

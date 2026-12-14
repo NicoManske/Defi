@@ -135,6 +135,7 @@ extension Daemon {
   func updateOverviewIfOpen() {
     presentOverview()
     refreshRecentWindowsIfOpen()
+    refreshWindowSearchIfOpen()
   }
 
   private func applyOverviewToggle(_ request: OverviewToggleRequest) {
@@ -257,6 +258,7 @@ extension Daemon {
           overviewState.isOpen = isOpen
           if isOpen {
             closeRecentWindows()
+            closeWindowSearch()
             overviewEditedMonitorIDs.removeAll()
             overviewFloatingFrameWriteIDs.removeAll()
           }
