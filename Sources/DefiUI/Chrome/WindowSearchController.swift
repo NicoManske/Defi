@@ -280,16 +280,32 @@ private final class WindowSearchHostingView: NSHostingView<WindowSearchView> {
   }
 }
 
+
 /// The card under a point measured from the panel's top left, or nil.
 @MainActor
 func windowSearchCardIndex(at point: CGPoint, count: Int) -> Int? {
-  let top = WindowSearchView.padding + WindowSearchView.fieldHeight + WindowSearchView.spacing
+  let top = WindowSearchView.fieldHeight + 1 + WindowSearchView.padding
   guard point.y >= top, point.y <= top + WindowSearchView.cardHeight else { return nil }
   let x = point.x - WindowSearchView.padding
   guard x >= 0 else { return nil }
   let index = Int(x / (WindowSearchView.cardWidth + WindowSearchView.spacing))
   let withinCard = x - CGFloat(index) * (WindowSearchView.cardWidth + WindowSearchView.spacing)
   return index < count && withinCard <= WindowSearchView.cardWidth ? index : nil
+}
+
+/// What Spotlight writes after the typed text for its top hit: the rest of the name the query
+/// starts, then the other name, or only the window's name when the query starts neither.
+func windowSearchCompletion(query: String, title: String, appName: String) -> String {
+  guard !query.isEmpty else { return "" }
+  let options: String.CompareOptions = [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+  for (name, other) in [(appName, title), (title, appName)] where !name.isEmpty {
+    if let range = name.range(of: query, options: options) {
+      let rest = String(name[range.upperBound...])
+      return other.isEmpty || other == name ? rest : "\(rest) — \(other)"
+    }
+  }
+  let name = title.isEmpty ? appName : title
+  return name.isEmpty ? "" : " — \(name)"
 }
 
 struct WindowSearchCard {
@@ -319,10 +335,11 @@ struct WindowSearchCard {
   }
 }
 
+/// Spotlight's field: a glass capsule, and below a hairline the results, when there is a query.
 struct WindowSearchView: View {
-  static let padding: CGFloat = 20
+  static let fieldHeight: CGFloat = 56
+  static let padding: CGFloat = 16
   static let spacing: CGFloat = 12
-  static let fieldHeight: CGFloat = 36
   static let cardWidth = WindowSearchCard.preview.width + 16
   static let cardHeight = WindowSearchCard.preview.height + 54
   static let overflowWidth: CGFloat = 76
@@ -331,7 +348,7 @@ struct WindowSearchView: View {
   /// Four cards and the "+N" tile always fit, so the panel never widens while typing.
   static func size(showsResults: Bool) -> CGSize {
     let width = 2 * padding + CGFloat(WindowSearchModel.shownCount) * (cardWidth + spacing) + overflowWidth
-    return CGSize(width: width, height: 2 * padding + fieldHeight + (showsResults ? spacing + cardHeight : 0))
+    return CGSize(width: width, height: fieldHeight + (showsResults ? 1 + 2 * padding + cardHeight : 0))
   }
 
   let query: String
@@ -340,51 +357,92 @@ struct WindowSearchView: View {
   let selection: Int
   let countdownStart: Date?
   let countdown: TimeInterval
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  private var cornerRadius: CGFloat { query.isEmpty ? Self.fieldHeight / 2 : 26 }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Self.spacing) {
+    VStack(alignment: .leading, spacing: 0) {
       field
       if !query.isEmpty {
-        if cards.isEmpty {
-          Text("No windows match")
-            .font(.system(size: 15))
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: Self.cardHeight)
-        } else {
-          HStack(alignment: .top, spacing: Self.spacing) {
-            ForEach(cards.indices, id: \.self) { index in
-              card(cards[index], selected: index == selection)
-            }
-            if hiddenCount > 0 { overflow }
-            Spacer(minLength: 0)
-          }
-        }
+        Divider().opacity(0.6)
+        results.padding(Self.padding)
       }
     }
-    .padding(Self.padding)
     .frame(width: Self.size(showsResults: !query.isEmpty).width, alignment: .topLeading)
-    .defiPanelSurface(cornerRadius: Self.cardRadius + Self.padding)
+    .background { surface }
+    .clipShape(.rect(cornerRadius: cornerRadius))
+    .overlay {
+      RoundedRectangle(cornerRadius: cornerRadius)
+        .strokeBorder(.white.opacity(0.16), lineWidth: 1)
+    }
+  }
+
+  @ViewBuilder private var surface: some View {
+    let shape = RoundedRectangle(cornerRadius: cornerRadius)
+    if reduceTransparency {
+      shape.fill(Color(nsColor: .windowBackgroundColor))
+    } else if #available(macOS 26, *) {
+      Color.clear.glassEffect(.regular, in: shape)
+    } else {
+      shape.fill(.regularMaterial)
+    }
   }
 
   private var field: some View {
-    HStack(spacing: 10) {
+    let completion = cards.indices.contains(selection)
+      ? windowSearchCompletion(query: query, title: cards[selection].title, appName: cards[selection].appName) : ""
+    return HStack(spacing: 12) {
       Image(systemName: "magnifyingglass")
-        .font(.system(size: 20, weight: .medium))
+        .font(.system(size: 22, weight: .regular))
         .foregroundStyle(.secondary)
-      if query.isEmpty {
-        Text("Search windows").foregroundStyle(.tertiary)
-      } else {
-        HStack(spacing: 1) {
-          Text(query).lineLimit(1).truncationMode(.head)
-          Rectangle().fill(Color.accentColor).frame(width: 2, height: 24)
+      HStack(spacing: 0) {
+        if query.isEmpty {
+          caret
+          Text("Search Windows").foregroundStyle(.tertiary)
+        } else {
+          Text(query).layoutPriority(1)
+          if completion.isEmpty {
+            caret
+          } else {
+            // Spotlight's top hit, written on as if selected.
+            Text(completion)
+              .foregroundStyle(.secondary)
+              .padding(.horizontal, 3)
+              .background(.white.opacity(0.14), in: .rect(cornerRadius: 6))
+          }
         }
       }
+      .lineLimit(1)
+      .truncationMode(.tail)
       Spacer(minLength: 0)
     }
-    .font(.system(size: 22))
+    .font(.system(size: 24))
+    .padding(.horizontal, 22)
     .frame(height: Self.fieldHeight)
     .accessibilityElement(children: .combine)
     .accessibilityLabel(query.isEmpty ? "Search windows" : "Search windows: \(query)")
+  }
+
+  private var caret: some View {
+    Rectangle().fill(.primary).frame(width: 2, height: 28).padding(.trailing, 1)
+  }
+
+  @ViewBuilder private var results: some View {
+    if cards.isEmpty {
+      Text("No windows match")
+        .font(.system(size: 15))
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, minHeight: Self.cardHeight)
+    } else {
+      HStack(alignment: .top, spacing: Self.spacing) {
+        ForEach(cards.indices, id: \.self) { index in
+          card(cards[index], selected: index == selection)
+        }
+        if hiddenCount > 0 { overflow }
+        Spacer(minLength: 0)
+      }
+    }
   }
 
   private func card(_ card: WindowSearchCard, selected: Bool) -> some View {
@@ -434,7 +492,7 @@ struct WindowSearchView: View {
   }
 }
 
-/// The selection's border pulses while a bar under the card runs out with the countdown.
+/// The selection's border runs out clockwise from the top, like a clock, as the countdown does.
 private struct WindowSearchCountdown: View {
   let start: Date
   let duration: TimeInterval
@@ -442,21 +500,36 @@ private struct WindowSearchCountdown: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    TimelineView(.animation) { context in
-      let elapsed = context.date.timeIntervalSince(start)
-      let remaining = max(1 - elapsed / duration, 0)
-      let pulse = reduceMotion ? 1 : 0.55 + 0.45 * (0.5 + 0.5 * cos(elapsed * 2 * .pi / 1.2))
-      ZStack(alignment: .bottomLeading) {
-        RoundedRectangle(cornerRadius: radius)
-          .strokeBorder(Color.accentColor.opacity(pulse), lineWidth: 2.5)
-        Capsule()
-          .fill(Color.accentColor)
-          .frame(width: max((WindowSearchView.cardWidth - 28) * remaining, 0), height: 3)
-          .padding(.horizontal, 14)
-          .padding(.bottom, 6)
+    // Reduce Motion steps it once a second.
+    TimelineView(.animation(minimumInterval: reduceMotion ? 1 : nil)) { context in
+      let elapsed = min(max(context.date.timeIntervalSince(start) / duration, 0), 1)
+      ZStack {
+        WindowSearchBorder(radius: radius)
+          .stroke(.white.opacity(0.12), lineWidth: 3)
+        WindowSearchBorder(radius: radius)
+          .trim(from: elapsed, to: 1)
+          .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
       }
+      .padding(1.5)
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+}
+
+/// A rounded rectangle that starts at the middle of its top edge and runs clockwise.
+private struct WindowSearchBorder: Shape {
+  let radius: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let r = min(radius, rect.width / 2, rect.height / 2)
+    var path = Path()
+    path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+    path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: r)
+    path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY), radius: r)
+    path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.minY), radius: r)
+    path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.midX, y: rect.minY), radius: r)
+    path.closeSubpath()
+    return path
   }
 }

@@ -59,6 +59,20 @@ struct WindowSearchTests {
     #expect(search.shown == Array(ids[1...4]) && search.hiddenCount == 1)
   }
 
+  @Test(arguments: [
+    ("saf", "GitHub", "Safari", "ari — GitHub"),
+    ("GIT", "GitHub", "Safari", "Hub — Safari"),
+    ("hub", "GitHub", "Safari", " — GitHub"),
+    ("term", "", "Terminal", "inal"),
+    ("cafe", "Café", "Café", ""),
+    ("", "GitHub", "Safari", ""),
+  ])
+  func `The field writes on the selected window's name as Spotlight does`(
+    query: String, title: String, appName: String, completion: String
+  ) {
+    #expect(windowSearchCompletion(query: query, title: title, appName: appName) == completion)
+  }
+
   @Test @MainActor
   func `A click hits the card under it, never the gaps or the plus tile`() {
     let top = WindowSearchView.padding + WindowSearchView.fieldHeight + WindowSearchView.spacing + 10

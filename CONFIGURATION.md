@@ -748,9 +748,11 @@ start of a name counting most, then the most recently focused; a `+N` tile
 counts the other matches. The first card is selected; the Left and Right arrows,
 or Tab and Shift-Tab, move the selection. Return or a click on a card focuses
 its window like `focus-window-id`, switching workspace or monitor as needed. So
-does doing nothing: once a card is selected, its border pulses and a bar under
-it runs out over 5 seconds, then the window is focused. Each key starts the
-countdown again; with nothing matching it waits. Delete and Option-Delete edit
+does doing nothing: once a card is selected, its border runs out clockwise
+over 5 seconds, then the window is focused. Each key starts the countdown
+again; with nothing matching it waits. As in Spotlight, the field writes on the
+selected window's name after what you typed: the rest of the app name or title
+your query starts, then the other. Delete and Option-Delete edit
 the query. Escape, `mod-space`, any other shortcut, a click outside, or opening
 the Overview close the search without choosing.
 
