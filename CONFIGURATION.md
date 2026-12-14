@@ -751,7 +751,15 @@ selection or the mouse wheel. Return or a click on a card focuses its window
 like `focus-window-id`, switching workspace or monitor as needed. Once you have
 typed, so does doing nothing: the selected card's border runs out clockwise
 over 5 seconds, then its window is focused. Each key starts the countdown
-again; before typing, or with nothing matching, it waits. As in Spotlight, the field writes on the
+again; before typing, or with nothing matching, it waits.
+
+Once you type, matching apps follow the windows under an "Apps" heading, on
+rows of their own, found by their name or bundle ID. When no window matches,
+the apps come first and the first is selected. Choosing an app opens it as the
+Dock does: one that runs comes forward. An app never opens by the countdown.
+The apps are those in `/Applications`, `~/Applications`, `/System/Applications`
+and their subfolders one level down, and Finder, read again in the background
+each time the search opens. As in Spotlight, the field writes on the
 selected window's name after what you typed: the rest of the app name or title
 your query starts, then the other. Delete and Option-Delete edit
 the query. Escape, `mod-space`, any other shortcut, a click outside, or opening

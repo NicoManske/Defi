@@ -1,3 +1,4 @@
+import AppKit
 import DefiModel
 import DefiMacOS
 import DefiIPC
@@ -43,11 +44,18 @@ extension Daemon {
     DispatchQueue.main.async { [self] in windowSearchController?.update(entries, generation: generation) }
   }
 
-  /// The search closed itself; a choice focuses its window as `focus-window-id` does.
-  func windowSearchEnded(generation: UInt64, choice: WindowID?) {
+  /// The search closed itself; a window focuses as `focus-window-id` does, an app opens as the Dock opens it.
+  func windowSearchEnded(generation: UInt64, choice: WindowSearchChoice?) {
     guard windowSearchOpen, generation == windowSearchGeneration else { return }
     closeWindowSearch()
-    if let choice { _ = handle("focus-window-id \(choice.rawValue)") }
+    switch choice {
+    case .window(let windowID): _ = handle("focus-window-id \(windowID.rawValue)")
+    case .app(let url):
+      DispatchQueue.main.async {
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+      }
+    case nil: break
+    }
   }
 
   /// Every managed window, most recently focused first, as recent windows lists them.

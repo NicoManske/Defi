@@ -695,6 +695,15 @@ public struct WindowSearchCandidate: Equatable, Sendable {
 /// The windows whose title, app name or bundle ID holds every word of `query`, as the Overview
 /// filter matches, best first. `candidates` come most recently focused first, which breaks ties.
 public func windowSearchResults(query: String, candidates: [WindowSearchCandidate]) -> [WindowID] {
+  windowSearchRanked(query: query, candidates: candidates.map {
+    (id: $0.windowID, title: $0.title, appName: $0.appName, appID: $0.appID)
+  })
+}
+
+/// The window search's ranking for anything with a title, an app name and an ID, such as an app.
+public func windowSearchRanked<ID>(
+  query: String, candidates: [(id: ID, title: String, appName: String, appID: String)]
+) -> [ID] {
   let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
   let words = query.split(whereSeparator: \.isWhitespace).map { $0.folding(options: options, locale: nil) }
   guard !words.isEmpty else { return [] }
@@ -707,7 +716,7 @@ public func windowSearchResults(query: String, candidates: [WindowSearchCandidat
     return name[name.index(before: range.lowerBound)].isLetter || name[name.index(before: range.lowerBound)].isNumber
       ? 1 : 2
   }
-  let scored = candidates.enumerated().compactMap { offset, candidate -> (WindowID, Double, Int)? in
+  let scored = candidates.enumerated().compactMap { offset, candidate -> (ID, Double, Int)? in
     let (title, app, appID) = (fold(candidate.title), fold(candidate.appName), fold(candidate.appID))
     var total = 0.0
     for word in words {
@@ -716,7 +725,7 @@ public func windowSearchResults(query: String, candidates: [WindowSearchCandidat
       guard best > 0 else { return nil }
       total += best
     }
-    return (candidate.windowID, total, offset)
+    return (candidate.id, total, offset)
   }
   return scored.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2 < $1.2 }.map(\.0)
 }
