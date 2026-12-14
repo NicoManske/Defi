@@ -206,6 +206,8 @@ public struct Config: Equatable, Sendable {
       (search.opacity.isFinite && WindowSearchConfig.opacityRange.contains(search.opacity), "opacity"),
       (WindowSearchConfig.secondsRange.contains(search.switchCountdownSeconds), "switch_countdown_seconds"),
       (WindowSearchConfig.secondsRange.contains(search.launchCountdownSeconds), "launch_countdown_seconds"),
+      (search.verticalPosition.isFinite && WindowSearchConfig.verticalPositionRange.contains(search.verticalPosition),
+        "vertical_position"),
     ] where !valid {
       throw ConfigError.invalidValue("window_search.\(key)")
     }

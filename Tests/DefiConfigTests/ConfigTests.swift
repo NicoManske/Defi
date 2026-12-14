@@ -289,7 +289,8 @@ struct ConfigTests {
     #expect(config.overview.windowCornerRadius == 18)
     #expect(!config.overview.searchBar)
     #expect(Config().windowSearch == WindowSearchConfig(columns: 4, rows: 2, cardScale: 1, opacity: 1,
-      switchCountdown: true, switchCountdownSeconds: 5, launchCountdown: false, launchCountdownSeconds: 5))
+      switchCountdown: true, switchCountdownSeconds: 5, launchCountdown: false, launchCountdownSeconds: 5,
+      verticalPosition: 0.2))
     let search = try Config.decode(Data("""
       [window_search]
       columns = 6
@@ -300,11 +301,12 @@ struct ConfigTests {
       switch_countdown_seconds = 2
       launch_countdown = true
       launch_countdown_seconds = 10
+      vertical_position = 0.35
       """.utf8)).windowSearch
     #expect(search == WindowSearchConfig(columns: 6, rows: 3, cardScale: 0.8, opacity: 0.6, switchCountdown: false,
-      switchCountdownSeconds: 2, launchCountdown: true, launchCountdownSeconds: 10))
+      switchCountdownSeconds: 2, launchCountdown: true, launchCountdownSeconds: 10, verticalPosition: 0.35))
     for (key, value) in [("columns", "7"), ("rows", "0"), ("card_scale", "2.0"), ("opacity", "0.1"),
-      ("switch_countdown_seconds", "0"), ("launch_countdown_seconds", "31")] {
+      ("switch_countdown_seconds", "0"), ("launch_countdown_seconds", "31"), ("vertical_position", "0.9")] {
       #expect(throws: ConfigError.invalidValue("window_search.\(key)")) {
         try Config.decode(Data("[window_search]\n\(key) = \(value)".utf8))
       }

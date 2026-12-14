@@ -345,11 +345,7 @@ public final class WindowSearchController {
       ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?
         .uint64Value == monitorID?.rawValue
     }) ?? NSScreen.main else { return }
-    let bounds = screen.visibleFrame
-    let size = layout.size
-    // Where Spotlight sits: centered, a little above the middle.
-    let frame = CGRect(x: bounds.midX - size.width / 2, y: bounds.minY + bounds.height * 0.68 - size.height,
-      width: size.width, height: size.height)
+    let frame = windowSearchPanelFrame(size: layout.size, in: screen.visibleFrame, position: settings.verticalPosition)
     let panel = WindowSearchPanel(
       contentRect: frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false, screen: screen)
@@ -407,6 +403,14 @@ private final class WindowSearchHostingView: NSHostingView<WindowSearchView> {
 @MainActor
 final class WindowSearchScroll {
   var offset: CGFloat = 0
+}
+
+/// Centered sideways, the field's top `position` of the way down `visible`, in AppKit's
+/// bottom-up coordinates; a panel too tall for that place moves up until it fits.
+func windowSearchPanelFrame(size: CGSize, in visible: CGRect, position: Double) -> CGRect {
+  let top = visible.maxY - visible.height * position
+  let y = min(max(top - size.height, visible.minY), visible.maxY - size.height)
+  return CGRect(x: visible.midX - size.width / 2, y: y, width: size.width, height: size.height)
 }
 
 /// A window border color, `0xAARRGGBB` as `WindowBorderStyle` keeps it.

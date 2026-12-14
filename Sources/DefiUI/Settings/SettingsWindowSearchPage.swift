@@ -26,6 +26,15 @@ struct WindowSearchSettingsView: View {
       }
       Section("Look", symbol: "circle.lefthalf.filled", color: .purple) {
         HStack {
+          SettingsInfoLabel(SettingsOption.windowSearchPosition.title,
+            "How far down the display the field sits. 20% is about where Spotlight opens.")
+          Slider(value: Binding(get: { search.verticalPosition }, set: {
+            set("vertical_position", clamped(($0 * 20).rounded() / 20, to: WindowSearchConfig.verticalPositionRange))
+          }), in: WindowSearchConfig.verticalPositionRange)
+          Text(percent(search.verticalPosition)).monospacedDigit().frame(width: 44, alignment: .trailing)
+        }
+          .settingsSearchTarget(.windowSearchPosition)
+        HStack {
           SettingsInfoLabel(SettingsOption.windowSearchOpacity.title,
             "The cards stay opaque. Reduce Transparency keeps the background solid.")
           Slider(value: Binding(get: { search.opacity }, set: {

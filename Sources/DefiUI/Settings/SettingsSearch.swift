@@ -81,6 +81,7 @@ enum SettingsOption: String, CaseIterable, Sendable {
   case windowSearchRows
   case windowSearchCardScale
   case windowSearchOpacity
+  case windowSearchPosition
   case windowSearchSwitchCountdown
   case windowSearchSwitchSeconds
   case windowSearchLaunchCountdown
@@ -163,6 +164,7 @@ enum SettingsOption: String, CaseIterable, Sendable {
     case .windowSearchRows: (.windowSearch, "Rows", "window_search.rows window search spotlight grid height size")
     case .windowSearchCardScale: (.windowSearch, "Card size", "window_search.card_scale window search preview size scale")
     case .windowSearchOpacity: (.windowSearch, "Background opacity", "window_search.opacity window search transparency glass")
+    case .windowSearchPosition: (.windowSearch, "Position from the top", "window_search.vertical_position window search spotlight place height top center")
     case .windowSearchSwitchCountdown: (.windowSearch, "Switch when typing stops", "window_search.switch_countdown timer countdown window app focus")
     case .windowSearchSwitchSeconds: (.windowSearch, "Switch after", "window_search.switch_countdown_seconds timer countdown seconds")
     case .windowSearchLaunchCountdown: (.windowSearch, "Open apps when typing stops", "window_search.launch_countdown timer countdown launch open app")

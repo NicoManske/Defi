@@ -176,6 +176,20 @@ struct WindowSearchTests {
   }
 
   @Test
+  func `The panel opens centered, its field the set share down the display, and always fits`() {
+    let visible = CGRect(x: 100, y: 40, width: 1_500, height: 900)
+    let size = CGSize(width: 800, height: 400)
+    let spotlight = windowSearchPanelFrame(size: size, in: visible, position: 0.2)
+    #expect(spotlight.midX == visible.midX)
+    #expect(spotlight.maxY == visible.maxY - 180)
+    #expect(windowSearchPanelFrame(size: size, in: visible, position: 0).maxY == visible.maxY)
+    // Too far down for its height: it rises until its bottom meets the display's.
+    #expect(windowSearchPanelFrame(size: size, in: visible, position: 0.8).minY == visible.minY)
+    #expect(windowSearchPanelFrame(size: CGSize(width: 800, height: 1_000), in: visible, position: 0.5).maxY
+      == visible.maxY, "Taller than the display, its field stays on screen")
+  }
+
+  @Test
   func `The countdown follows the selection's kind and its own setting`() {
     let app = WindowSearchApp(bundleID: "com.example.app", name: "Example", url: URL(filePath: "/Applications/Example.app"))
     var search = WindowSearchModel(candidates: [

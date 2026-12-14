@@ -1196,6 +1196,7 @@ switch_countdown = true
 switch_countdown_seconds = 5
 launch_countdown = false
 launch_countdown_seconds = 5
+vertical_position = 0.2
 ```
 
 | Setting | Default | Values | Description |
@@ -1204,6 +1205,7 @@ launch_countdown_seconds = 5
 | `rows` | `2` | `1` to `4` | Rows in view; the top of the next one peeks out, and the grid scrolls beyond them. |
 | `card_scale` | `1.0` | `0.6` to `1.5` | Size of the cards; with `columns`, it sets the panel's width. |
 | `opacity` | `1.0` | `0.3` to `1.0` | Opacity of the panel's background; the cards stay opaque. Reduce Transparency keeps it solid. |
+| `vertical_position` | `0.2` | `0.0` to `0.8` | Where the field sits: its top this share of the display's height below the menu bar, about where Spotlight opens by default. A panel too tall for that place moves up until it fits. |
 | `switch_countdown` | `true` | boolean | Once typing stops, focuses the selected window or brings the selected running app forward. |
 | `switch_countdown_seconds` | `5` | `1` to `30` | How long that countdown lasts. |
 | `launch_countdown` | `false` | boolean | Once typing stops, opens the selected app that is not running. |
@@ -1550,6 +1552,7 @@ switch_countdown = true
 switch_countdown_seconds = 5
 launch_countdown = false
 launch_countdown_seconds = 5
+vertical_position = 0.2
 
 [decorations.borders]
 enabled = true

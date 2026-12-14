@@ -287,7 +287,10 @@ public struct WindowSearchConfig: Codable, Equatable, Sendable {
   public static let cardScaleRange = 0.6...1.5
   public static let opacityRange = 0.3...1.0
   public static let secondsRange = 1...30
+  public static let verticalPositionRange = 0.0...0.8
 
+  /// Where the field's top sits, as a share of the display's height below the menu bar.
+  public var verticalPosition: Double
   public var columns: Int
   public var rows: Int
   public var cardScale: Double
@@ -302,8 +305,9 @@ public struct WindowSearchConfig: Codable, Equatable, Sendable {
   public init(
     columns: Int = 4, rows: Int = 2, cardScale: Double = 1, opacity: Double = 1,
     switchCountdown: Bool = true, switchCountdownSeconds: Int = 5,
-    launchCountdown: Bool = false, launchCountdownSeconds: Int = 5
+    launchCountdown: Bool = false, launchCountdownSeconds: Int = 5, verticalPosition: Double = 0.2
   ) {
+    self.verticalPosition = verticalPosition
     self.columns = columns
     self.rows = rows
     self.cardScale = cardScale
@@ -321,6 +325,7 @@ public struct WindowSearchConfig: Codable, Equatable, Sendable {
     case switchCountdownSeconds = "switch_countdown_seconds"
     case launchCountdown = "launch_countdown"
     case launchCountdownSeconds = "launch_countdown_seconds"
+    case verticalPosition = "vertical_position"
   }
 
   public init(from decoder: Decoder) throws {
@@ -336,6 +341,8 @@ public struct WindowSearchConfig: Codable, Equatable, Sendable {
     launchCountdown = try values.decodeIfPresent(Bool.self, forKey: .launchCountdown) ?? defaults.launchCountdown
     launchCountdownSeconds =
       try values.decodeIfPresent(Int.self, forKey: .launchCountdownSeconds) ?? defaults.launchCountdownSeconds
+    verticalPosition =
+      try values.decodeIfPresent(Double.self, forKey: .verticalPosition) ?? defaults.verticalPosition
   }
 }
 
