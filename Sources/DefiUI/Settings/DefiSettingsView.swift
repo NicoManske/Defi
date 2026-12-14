@@ -235,7 +235,7 @@ extension SettingsPage {
     (nil, [.general, .layout]),
     ("Input", [.keyboard, .input]),
     ("Interface", [.appearance, .menuBar]),
-    ("Windows", [.workspaces, .appRules]),
+    ("Windows", [.workspaces, .windowSearch, .appRules]),
     ("Defi", [.about]),
   ]
 }
@@ -250,6 +250,7 @@ private extension SettingsPage {
     case .appearance: .purple
     case .menuBar: .cyan
     case .workspaces: .indigo
+    case .windowSearch: .pink
     case .appRules: .orange
     case .about: .gray
     }
@@ -263,6 +264,7 @@ private extension SettingsPage {
     case .appearance: "paintpalette"
     case .menuBar: "menubar.rectangle"
     case .workspaces: "rectangle.3.group"
+    case .windowSearch: "magnifyingglass"
     case .appRules: "app"
     case .about: "info.circle"
     }
@@ -363,6 +365,7 @@ private struct SettingsPageView: View {
     case .appearance: AppearanceSettingsView(model: model, request: request)
     case .menuBar: MenuBarSettingsView(model: model, request: request)
     case .workspaces: WorkspaceSettingsView(model: model, request: request)
+    case .windowSearch: WindowSearchSettingsView(model: model, request: request)
     case .appRules: AppRulesSettingsView(model: model, request: request)
     case .about: AboutSettingsView(request: request)
     }

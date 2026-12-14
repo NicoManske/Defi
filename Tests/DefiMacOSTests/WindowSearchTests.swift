@@ -1,4 +1,5 @@
 import AppKit
+import DefiConfig
 import DefiCore
 import DefiModel
 import Testing
@@ -15,6 +16,11 @@ struct WindowSearchTests {
     })
   }
 
+  /// Whether the defaults count down to the selection.
+  private func counts(_ search: WindowSearchModel) -> Bool {
+    search.countdown(WindowSearchConfig(), isRunning: { _ in false }) != nil
+  }
+
   private func windows(_ range: ClosedRange<Int>) -> [WindowSearchItem] {
     range.map { .window(ids[$0 - 1]) }
   }
@@ -23,14 +29,14 @@ struct WindowSearchTests {
   func `Every window shows until typing narrows them, and only a query counts down`() {
     var search = model()
     #expect(search.shown == windows(1...6) && search.selectedWindowID == ids[0])
-    #expect(!search.countsDown, "Browsing every window waits for Return")
+    #expect(!counts(search), "Browsing every window waits for Return")
     #expect(search.apply(.text(" ")) == .unchanged, "A leading space separates nothing")
     #expect(search.apply(.text("doc")) == .changed)
-    #expect(search.shown == windows(1...6) && search.countsDown)
+    #expect(search.shown == windows(1...6) && counts(search))
     #expect(search.apply(.text(" 5")) == .changed)
     #expect(search.shown == windows(5...5) && search.selectedWindowID == ids[4])
     #expect(search.apply(.text("9")) == .changed)
-    #expect(search.shown.isEmpty && !search.countsDown)
+    #expect(search.shown.isEmpty && !counts(search))
     #expect(search.apply(.deleteWord) == .changed)
     #expect(search.query == "doc ")
   }
@@ -79,7 +85,7 @@ struct WindowSearchTests {
     _ = search.apply(.down)
     _ = search.apply(.down)
     #expect(search.selectedItem == .app(bundleID: "com.apple.Notes"), "Down lands on the shorter row's last card")
-    #expect(!search.countsDown, "An app never opens by itself")
+    #expect(!counts(search), "An app never opens by itself")
     #expect(search.apply(.confirm) == .choose(.app(bundleID: "com.apple.Notes")))
     _ = search.apply(.up)
     #expect(search.selectedWindowID == ids[4])
@@ -89,17 +95,18 @@ struct WindowSearchTests {
     #expect(search.selection == 0)
   }
 
-  @Test @MainActor
+  @Test
   func `A click finds an app card below the heading`() {
-    let gridTop = WindowSearchView.fieldHeight + 1 + WindowSearchView.padding
-    let left = WindowSearchView.padding + 5
-    let appsTop = gridTop + windowSearchAppsTop(windowCount: 5)
-    #expect(windowSearchCardIndex(at: CGPoint(x: left, y: appsTop + 5), count: 6, windowCount: 5) == 5)
-    #expect(windowSearchCardIndex(at: CGPoint(x: left, y: appsTop - 8), count: 6, windowCount: 5) == nil,
+    let layout = WindowSearchLayout()
+    let gridTop = WindowSearchLayout.fieldHeight + 1 + WindowSearchLayout.padding
+    let left = WindowSearchLayout.padding + 5
+    let appsTop = gridTop + layout.appsTop(windowCount: 5)
+    #expect(layout.cardIndex(at: CGPoint(x: left, y: appsTop + 5), count: 6, windowCount: 5) == 5)
+    #expect(layout.cardIndex(at: CGPoint(x: left, y: appsTop - 8), count: 6, windowCount: 5) == nil,
       "the heading")
-    #expect(windowSearchCardIndex(at: CGPoint(x: left + 300, y: appsTop + 5), count: 6, windowCount: 5) == nil)
-    let onlyApps = gridTop + windowSearchAppsTop(windowCount: 0)
-    #expect(windowSearchCardIndex(at: CGPoint(x: left, y: onlyApps + 5), count: 2, windowCount: 0) == 0)
+    #expect(layout.cardIndex(at: CGPoint(x: left + 300, y: appsTop + 5), count: 6, windowCount: 5) == nil)
+    let onlyApps = gridTop + layout.appsTop(windowCount: 0)
+    #expect(layout.cardIndex(at: CGPoint(x: left, y: onlyApps + 5), count: 2, windowCount: 0) == 0)
   }
 
   @Test
@@ -146,21 +153,42 @@ struct WindowSearchTests {
     #expect(windowSearchCompletion(query: query, title: title, appName: appName) == completion)
   }
 
-  @Test @MainActor
-  func `A click hits the card under it in the scrolled grid, never a gap or the field`() {
-    let top = WindowSearchView.fieldHeight + 1 + WindowSearchView.padding + 10
-    let left = WindowSearchView.padding + 5
-    let (column, row) = (WindowSearchView.cardWidth + WindowSearchView.spacing,
-      WindowSearchView.cardHeight + WindowSearchView.spacing)
-    func hit(_ x: CGFloat, _ y: CGFloat, count: Int = 10, scrolled: CGFloat = 0) -> Int? {
-      windowSearchCardIndex(at: CGPoint(x: x, y: y), count: count, scrollOffset: scrolled)
+  @Test(arguments: [WindowSearchLayout(), WindowSearchLayout(columns: 6, rows: 3, scale: 0.6),
+    WindowSearchLayout(columns: 3, rows: 1, scale: 1.5)])
+  func `A click hits the card under it in the scrolled grid, never a gap or the field`(layout: WindowSearchLayout) {
+    let top = WindowSearchLayout.fieldHeight + 1 + WindowSearchLayout.padding + 10
+    let left = WindowSearchLayout.padding + 5
+    let (column, row) = (layout.cardWidth + WindowSearchLayout.spacing,
+      layout.cardHeight + WindowSearchLayout.spacing)
+    func hit(_ x: CGFloat, _ y: CGFloat, count: Int = 30, scrolled: CGFloat = 0) -> Int? {
+      layout.cardIndex(at: CGPoint(x: x, y: y), count: count, scrollOffset: scrolled)
     }
+    let columns = layout.columns
     #expect(hit(left, top) == 0)
     #expect(hit(left + column * 2, top) == 2)
-    #expect(hit(left + column * 3, top + row) == 7)
+    #expect(hit(left + column * CGFloat(columns - 1), top, scrolled: row) == 2 * columns - 1)
     #expect(hit(left + column - 9, top) == nil, "the gap between columns")
-    #expect(hit(left + column, top + row, count: 5) == nil, "past the last card")
-    #expect(hit(left, top, scrolled: row) == 4, "scrolled by a row, the second row sits on top")
+    #expect(hit(left + column * CGFloat(columns), top) == nil, "past the last column")
+    #expect(hit(left + column, top + row, count: columns + 1) == nil, "past the last card")
+    #expect(hit(left, top, scrolled: row) == columns, "scrolled by a row, the second row sits on top")
     #expect(hit(left, 10) == nil, "the field")
+    #expect(layout.size.width == 2 * WindowSearchLayout.padding + CGFloat(columns) * column - WindowSearchLayout.spacing)
+  }
+
+  @Test
+  func `The countdown follows the selection's kind and its own setting`() {
+    let app = WindowSearchApp(bundleID: "com.example.app", name: "Example", url: URL(filePath: "/Applications/Example.app"))
+    var search = WindowSearchModel(candidates: [
+      WindowSearchCandidate(windowID: ids[0], title: "Example window", appName: "Editor", appID: "app"),
+    ], apps: [app])
+    let settings = WindowSearchConfig(switchCountdownSeconds: 3, launchCountdown: true, launchCountdownSeconds: 9)
+    #expect(search.countdown(settings, isRunning: { _ in false }) == nil, "Nothing typed")
+    _ = search.apply(.text("example"))
+    #expect(search.countdown(settings, isRunning: { _ in false }) == 3)
+    _ = search.apply(.right)
+    #expect(search.countdown(settings, isRunning: { _ in false }) == 9, "Opening an app")
+    #expect(search.countdown(settings, isRunning: { _ in true }) == 3, "A running app only comes forward")
+    #expect(search.countdown(WindowSearchConfig(), isRunning: { _ in false }) == nil, "Launching is off by default")
+    #expect(search.countdown(WindowSearchConfig(switchCountdown: false), isRunning: { _ in true }) == nil)
   }
 }

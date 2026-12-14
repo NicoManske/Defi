@@ -7,6 +7,7 @@ public struct Config: Equatable, Sendable {
   public var layout: LayoutConfig
   public var animation: AnimationConfig
   public var overview: OverviewConfig
+  public var windowSearch: WindowSearchConfig
   public var decorations: DecorationsConfig
   public var menuBar: MenuBarConfig
   public var workspaces: WorkspacesConfig
@@ -23,6 +24,7 @@ public struct Config: Equatable, Sendable {
     layout: LayoutConfig = LayoutConfig(),
     animation: AnimationConfig = AnimationConfig(),
     overview: OverviewConfig = OverviewConfig(),
+    windowSearch: WindowSearchConfig = WindowSearchConfig(),
     decorations: DecorationsConfig = DecorationsConfig(),
     menuBar: MenuBarConfig = MenuBarConfig(),
     workspaces: WorkspacesConfig = WorkspacesConfig(),
@@ -36,6 +38,7 @@ public struct Config: Equatable, Sendable {
     self.layout = layout
     self.animation = animation
     self.overview = overview
+    self.windowSearch = windowSearch
     self.decorations = decorations
     self.menuBar = menuBar
     self.workspaces = workspaces
@@ -75,6 +78,7 @@ public struct Config: Equatable, Sendable {
       layout: raw.layout ?? LayoutConfig(),
       animation: raw.animation ?? AnimationConfig(),
       overview: raw.overview ?? OverviewConfig(),
+      windowSearch: raw.windowSearch ?? WindowSearchConfig(),
       decorations: raw.decorations ?? DecorationsConfig(),
       menuBar: raw.menuBar ?? MenuBarConfig(),
       workspaces: workspaces,
@@ -193,6 +197,17 @@ public struct Config: Equatable, Sendable {
       (0...64).contains(overview.windowCornerRadius)
     else {
       throw ConfigError.invalidValue("overview.window_corner_radius")
+    }
+    let search = windowSearch
+    for (valid, key) in [
+      (WindowSearchConfig.columnRange.contains(search.columns), "columns"),
+      (WindowSearchConfig.rowRange.contains(search.rows), "rows"),
+      (search.cardScale.isFinite && WindowSearchConfig.cardScaleRange.contains(search.cardScale), "card_scale"),
+      (search.opacity.isFinite && WindowSearchConfig.opacityRange.contains(search.opacity), "opacity"),
+      (WindowSearchConfig.secondsRange.contains(search.switchCountdownSeconds), "switch_countdown_seconds"),
+      (WindowSearchConfig.secondsRange.contains(search.launchCountdownSeconds), "launch_countdown_seconds"),
+    ] where !valid {
+      throw ConfigError.invalidValue("window_search.\(key)")
     }
     guard (0...64).contains(decorations.borders.width) else {
       throw ConfigError.invalidValue("decorations.borders.width")
@@ -479,6 +494,7 @@ private struct RawConfig: Decodable {
   var layout: LayoutConfig?
   var animation: AnimationConfig?
   var overview: OverviewConfig?
+  var windowSearch: WindowSearchConfig?
   var decorations: DecorationsConfig?
   var menuBar: MenuBarConfig?
   var workspaces: WorkspacesConfig?
@@ -493,6 +509,7 @@ private struct RawConfig: Decodable {
     case layout
     case animation
     case overview
+    case windowSearch = "window_search"
     case decorations
     case menuBar = "menu_bar"
     case workspaces

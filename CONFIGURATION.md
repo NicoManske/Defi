@@ -749,14 +749,16 @@ focused. The first card is selected; the arrows move the selection through the
 grid, Tab and Shift-Tab step through it in order, and the grid scrolls with the
 selection or the mouse wheel. Return or a click on a card focuses its window
 like `focus-window-id`, switching workspace or monitor as needed. Once you have
-typed, so does doing nothing: the selected card's border runs out clockwise
-over 5 seconds, then its window is focused. Each key starts the countdown
-again; before typing, or with nothing matching, it waits.
+typed, so does doing nothing: the selected card's border, in the focused border
+color, runs out clockwise over 5 seconds, then its window is focused. Each key
+starts the countdown again; before typing, or with nothing matching, it waits.
+[`[window_search]`](#window_search) sets the grid's size and the countdowns.
 
 Once you type, matching apps follow the windows under an "Apps" heading, on
 rows of their own, found by their name or bundle ID. When no window matches,
 the apps come first and the first is selected. Choosing an app opens it as the
-Dock does: one that runs comes forward. An app never opens by the countdown.
+Dock does: one that runs comes forward. By default the countdown never opens an
+app that is not running; a running one comes forward as a window would.
 The apps are those in `/Applications`, `~/Applications`, `/System/Applications`
 and their subfolders one level down, and Finder, read again in the background
 each time the search opens. As in Spotlight, the field writes on the
@@ -1178,6 +1180,39 @@ sharing one app or window normally does not include Defi's overlay.
 
 </details>
 
+## `[window_search]`
+
+The size of the window search (`mod-space`, see [Commands](#commands)) and the
+countdowns that choose once you stop typing.
+Settings › Window Search edits the same values, with a preview of the grid.
+
+```toml
+[window_search]
+columns = 4
+rows = 2
+card_scale = 1.0
+opacity = 1.0
+switch_countdown = true
+switch_countdown_seconds = 5
+launch_countdown = false
+launch_countdown_seconds = 5
+```
+
+| Setting | Default | Values | Description |
+| --- | --- | --- | --- |
+| `columns` | `4` | `3` to `6` | Cards per row. |
+| `rows` | `2` | `1` to `4` | Rows in view; the top of the next one peeks out, and the grid scrolls beyond them. |
+| `card_scale` | `1.0` | `0.6` to `1.5` | Size of the cards; with `columns`, it sets the panel's width. |
+| `opacity` | `1.0` | `0.3` to `1.0` | Opacity of the panel's background; the cards stay opaque. Reduce Transparency keeps it solid. |
+| `switch_countdown` | `true` | boolean | Once typing stops, focuses the selected window or brings the selected running app forward. |
+| `switch_countdown_seconds` | `5` | `1` to `30` | How long that countdown lasts. |
+| `launch_countdown` | `false` | boolean | Once typing stops, opens the selected app that is not running. |
+| `launch_countdown_seconds` | `5` | `1` to `30` | How long that countdown lasts. |
+
+The countdown border takes `[decorations.borders].color`, the focused window's
+border color, also with borders off. Changes apply the next time the search
+opens. Builds before this table ignore it.
+
 ## `[decorations.borders]`
 
 Borders around visible tiled windows, and the dim over unfocused ones.
@@ -1505,6 +1540,16 @@ zoom = 0.5
 window_previews = true
 window_corner_radius = 12
 search_bar = true
+
+[window_search]
+columns = 4
+rows = 2
+card_scale = 1.0
+opacity = 1.0
+switch_countdown = true
+switch_countdown_seconds = 5
+launch_countdown = false
+launch_countdown_seconds = 5
 
 [decorations.borders]
 enabled = true

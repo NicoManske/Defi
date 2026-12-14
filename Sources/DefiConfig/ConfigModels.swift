@@ -280,6 +280,65 @@ public struct OverviewConfig: Codable, Equatable, Sendable {
   }
 }
 
+/// The window search's size and look, and the countdowns that choose once typing stops.
+public struct WindowSearchConfig: Codable, Equatable, Sendable {
+  public static let columnRange = 3...6
+  public static let rowRange = 1...4
+  public static let cardScaleRange = 0.6...1.5
+  public static let opacityRange = 0.3...1.0
+  public static let secondsRange = 1...30
+
+  public var columns: Int
+  public var rows: Int
+  public var cardScale: Double
+  public var opacity: Double
+  /// Focuses the selected window, or brings the selected running app forward.
+  public var switchCountdown: Bool
+  public var switchCountdownSeconds: Int
+  /// Opens the selected app that is not running.
+  public var launchCountdown: Bool
+  public var launchCountdownSeconds: Int
+
+  public init(
+    columns: Int = 4, rows: Int = 2, cardScale: Double = 1, opacity: Double = 1,
+    switchCountdown: Bool = true, switchCountdownSeconds: Int = 5,
+    launchCountdown: Bool = false, launchCountdownSeconds: Int = 5
+  ) {
+    self.columns = columns
+    self.rows = rows
+    self.cardScale = cardScale
+    self.opacity = opacity
+    self.switchCountdown = switchCountdown
+    self.switchCountdownSeconds = switchCountdownSeconds
+    self.launchCountdown = launchCountdown
+    self.launchCountdownSeconds = launchCountdownSeconds
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case columns, rows, opacity
+    case cardScale = "card_scale"
+    case switchCountdown = "switch_countdown"
+    case switchCountdownSeconds = "switch_countdown_seconds"
+    case launchCountdown = "launch_countdown"
+    case launchCountdownSeconds = "launch_countdown_seconds"
+  }
+
+  public init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    let defaults = WindowSearchConfig()
+    columns = try values.decodeIfPresent(Int.self, forKey: .columns) ?? defaults.columns
+    rows = try values.decodeIfPresent(Int.self, forKey: .rows) ?? defaults.rows
+    cardScale = try values.decodeIfPresent(Double.self, forKey: .cardScale) ?? defaults.cardScale
+    opacity = try values.decodeIfPresent(Double.self, forKey: .opacity) ?? defaults.opacity
+    switchCountdown = try values.decodeIfPresent(Bool.self, forKey: .switchCountdown) ?? defaults.switchCountdown
+    switchCountdownSeconds =
+      try values.decodeIfPresent(Int.self, forKey: .switchCountdownSeconds) ?? defaults.switchCountdownSeconds
+    launchCountdown = try values.decodeIfPresent(Bool.self, forKey: .launchCountdown) ?? defaults.launchCountdown
+    launchCountdownSeconds =
+      try values.decodeIfPresent(Int.self, forKey: .launchCountdownSeconds) ?? defaults.launchCountdownSeconds
+  }
+}
+
 public struct LayoutConfig: Codable, Equatable, Sendable {
   public var defaultColumnWidth: Double
   public var presetColumnWidths: [Double]

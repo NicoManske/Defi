@@ -22,10 +22,13 @@ extension Daemon {
     hotKeys?.setWindowSearchOpen(true)
     let (generation, monitorID, previews) =
       (windowSearchGeneration, activeMonitorID ?? state.monitors.first?.id, config.overview.windowPreviews)
+    let (settings, borderColor) =
+      (config.windowSearch, WindowBorderStyle(config: config.decorations.borders).activeColor)
     DispatchQueue.main.async { [self] in
       let controller = windowSearchController ?? makeWindowSearchController()
       windowSearchController = controller
-      controller.open(entries, on: monitorID, previews: previews, generation: generation)
+      controller.open(entries, on: monitorID, previews: previews, generation: generation,
+        settings: settings, borderColor: borderColor)
     }
     return .success()
   }
