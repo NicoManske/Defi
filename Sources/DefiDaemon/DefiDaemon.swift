@@ -129,6 +129,9 @@ final class Daemon {
   var recentWindowsVisible = false
   var recentWindowsShowTask: Task<Void, Never>?
   @MainActor var recentWindowsController: RecentWindowsController?
+  var windowSearchOpen = false
+  var windowSearchGeneration: UInt64 = 0
+  @MainActor var windowSearchController: WindowSearchController?
   @MainActor var workspaceNameController: WorkspaceNameController?
   var lastActiveWorkspaces: [MonitorID: WorkspaceID] = [:]
   nonisolated let hotKeyGeneration = Mutex<UInt64>(0)
@@ -419,7 +422,7 @@ final class Daemon {
     if active { invalidateDisplayArrangement() }
     displayPointerRouter.setActive(active)
     desktopSessionActive = active
-    if !active { handleCheatsheetInput(.dismiss); closeRecentWindows(); cancelScrollPan() }
+    if !active { handleCheatsheetInput(.dismiss); closeRecentWindows(); closeWindowSearch(); cancelScrollPan() }
     desktopSessionGeneration &+= 1
     guard active else {
       cancelPendingCommandFrameRead()

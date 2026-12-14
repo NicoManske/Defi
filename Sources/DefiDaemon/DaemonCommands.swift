@@ -403,6 +403,12 @@ extension Daemon {
         return .success()
       }
       handleCheatsheetInput(.dismiss)
+      if parsedCommand == .toggleWindowSearch {
+        closeRecentWindows()
+        return toggleWindowSearch()
+      }
+      // Any other command ends the search without choosing.
+      closeWindowSearch()
       if case .recentWindows(let action) = parsedCommand {
         return handleRecentWindows(action)
       }

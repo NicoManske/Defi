@@ -221,6 +221,7 @@ private let shortcutLabels: [(command: String, label: String)] = [
   ("recent-windows next", "Recent windows"), ("recent-windows previous", "Recent windows, backward"),
   ("focus-workspace-name", "Workspace"), ("workspace", "Workspace"),
   ("focus-workspace-position", "Workspace"), ("toggle-overview", "Overview"),
+  ("toggle-window-search", "Search windows"),
   ("focus-column-or-monitor left", "Column or monitor left"),
   ("focus-column-or-monitor right", "Column or monitor right"),
   ("reorder-workspace up", "Reorder workspace up"), ("reorder-workspace down", "Reorder workspace down"),
@@ -421,7 +422,7 @@ private func modifierLabel(_ modifiers: Set<String>, displayMod: Bool, aliases: 
 private func keySymbol(_ key: String) -> String {
   let symbols = ["cmd": "⌘", "alt": "⌥", "ctrl": "⌃", "shift": "⇧",
     "left": "←", "right": "→", "up": "↑", "down": "↓",
-    "tab": "⇥", "return": "↩", "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟",
+    "tab": "⇥", "return": "↩", "space": "␣", "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟",
     "leftbracket": "[", "rightbracket": "]", "backslash": "\\", "slash": "/",
     "semicolon": ";", "quote": "'", "minus": "−", "equal": "=",
     "comma": ",", "period": "."]

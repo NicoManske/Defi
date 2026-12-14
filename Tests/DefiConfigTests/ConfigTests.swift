@@ -78,6 +78,8 @@ struct ConfigTests {
     #expect(keys["mod-period"] == "unjoin-windows")
     #expect(keys["mod-r"] == "cycle-width next")
     #expect(keys["mod-shift-slash"] == "toggle-cheatsheet")
+    #expect(keys["mod-space"] == "toggle-window-search")
+    #expect(normalizedAccelerator("ctrl-alt-space", aliases: [:]) == "alt-ctrl-space")
     #expect(!keys.values.contains { $0.hasPrefix("move-workspace-to-monitor") })
   }
 

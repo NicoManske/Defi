@@ -286,6 +286,7 @@ extension Daemon {
         closeOverview()
         handleCheatsheetInput(.dismiss)
         closeRecentWindows()
+        closeWindowSearch()
       }
       invalidatePointerFocusIntent(recoveringTo: preservedLogicalFocusWindowID)
       rearmPointerFocusTransition()

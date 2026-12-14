@@ -617,6 +617,7 @@ declared in `[workspaces].names`; rules cannot target dynamic positions.
 | `focus-window-previous` | Go back to the window focused before this one, on any workspace or monitor. | unset |
 | `recent-windows next\|previous` | Open the recent windows switcher, or move its selection forward or backward, wrapping. | `mod-tab` / `mod-shift-tab` |
 | `recent-windows confirm\|cancel` | Focus the selected window and close the switcher, or close it without changing anything. | unset |
+| `toggle-window-search` | Open the window search, or close it without choosing. | `mod-space` |
 | `focus-floating previous\|next` | Focus the previous or next floating window, wrapping. | `mod-shift-comma` / `mod-shift-period` |
 | `focus-floating first\|last` | Focus the first or last floating window. | unset |
 | `activate-floating` | Select the floating layer and bring its selected window forward. | `mod-shift-v` |
@@ -738,6 +739,28 @@ opens the cheat sheet. Any other command, the Overview, a display change, or
 locking the screen closes the switcher without choosing. While the Overview is
 open, `recent-windows next` and `previous` fail. From the CLI, `recent-windows
 next` opens the switcher until `recent-windows confirm` or `cancel`.
+
+**Window search.** `mod-space` opens a search field on the active monitor, like
+Spotlight, over every managed window on every workspace and monitor. Typing
+matches titles, app names, and bundle IDs as the Overview filter does, every
+word having to match. The four best matches show as cards, app names and the
+start of a name counting most, then the most recently focused; a `+N` tile
+counts the other matches. The first card is selected; the Left and Right arrows,
+or Tab and Shift-Tab, move the selection. Return or a click on a card focuses
+its window like `focus-window-id`, switching workspace or monitor as needed. So
+does doing nothing: once a card is selected, its border pulses and a bar under
+it runs out over 5 seconds, then the window is focused. Each key starts the
+countdown again; with nothing matching it waits. Delete and Option-Delete edit
+the query. Escape, `mod-space`, any other shortcut, a click outside, or opening
+the Overview close the search without choosing.
+
+The search never takes focus: typed keys reach it, not the app beneath, while
+Command shortcuts keep working. Cards show the same pictures as the recent
+windows switcher, or app icons without Screen Recording. It is unavailable
+while the Overview is open, which has its own type-to-filter. macOS can give
+Control-Option-Space to "Select next source in Input menu" (Keyboard ›
+Keyboard Shortcuts › Input Sources); Settings then shows the shortcut as held
+by another app, and another binding for `toggle-window-search` works instead.
 
 `focus-window-or-workspace` gives the new workspace its remembered selection. It
 also switches workspace with no tiled window selected, stops at the first
@@ -1535,6 +1558,7 @@ names = []
 "mod-shift-comma" = "focus-floating previous"
 "mod-shift-period" = "focus-floating next"
 "mod-o" = "toggle-overview"
+"mod-space" = "toggle-window-search"
 "mod-tab" = "recent-windows next"
 "mod-shift-tab" = "recent-windows previous"
 "mod-shift-slash" = "toggle-cheatsheet"

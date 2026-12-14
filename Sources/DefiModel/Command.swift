@@ -88,6 +88,8 @@ public enum Command: Equatable, Codable, Sendable {
   case swapWindow(Direction)
   case toggleCheatsheet
   case toggleOverview
+  /// Opens or closes the window search, which focuses the window it finds.
+  case toggleWindowSearch
   case openSettings
   case spawnShell(String)
 
@@ -133,7 +135,7 @@ public enum Command: Equatable, Codable, Sendable {
     case .focusColumn, .focusColumnOrMonitor, .moveColumnOrToMonitor, .focusWindow,
       .focusWindowOrWorkspace, .moveWindowOrToWorkspace, .focusWindowPrevious, .recentWindows, .centerColumn,
       .centerVisibleColumns, .activateWindow, .reorderWorkspace, .moveWorkspace, .toggleCheatsheet,
-      .toggleOverview, .openSettings, .spawnShell, .closeWindow:
+      .toggleOverview, .toggleWindowSearch, .openSettings, .spawnShell, .closeWindow:
       return CommandEffects()
     }
   }

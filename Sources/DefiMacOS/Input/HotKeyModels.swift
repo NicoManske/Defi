@@ -69,6 +69,39 @@ public enum OverviewFilterKey: Equatable, Sendable {
   case previous
 }
 
+/// A key the open window search takes.
+public enum WindowSearchKey: Equatable, Sendable {
+  case text(String)
+  case deleteBackward
+  case deleteWord
+  case left
+  case right
+  case confirm
+  case cancel
+}
+
+/// Return, Escape, the side arrows and Tab steer the search; other keys type into it as into the
+/// Overview filter. Callers leave bound keys to their commands.
+func windowSearchKey(keyCode: CGKeyCode, modifierBits: UInt64, characters: String) -> WindowSearchKey? {
+  if modifierBits == 0 {
+    switch keyCode {
+    case 36, 76: return .confirm
+    case 53: return .cancel
+    case 123: return .left
+    case 124: return .right
+    default: break
+    }
+  }
+  return switch overviewFilterKey(keyCode: keyCode, modifierBits: modifierBits, characters: characters) {
+  case .text(let text): .text(text)
+  case .deleteBackward: .deleteBackward
+  case .deleteWord: .deleteWord
+  case .next: .right
+  case .previous: .left
+  case nil: nil
+  }
+}
+
 /// A key typed into the Overview filter: printable text, Delete, or Tab, without Command or
 /// Control. Callers check bindings and `overviewKeyAction` first, so bound keys keep their action.
 func overviewFilterKey(keyCode: CGKeyCode, modifierBits: UInt64, characters: String) -> OverviewFilterKey? {

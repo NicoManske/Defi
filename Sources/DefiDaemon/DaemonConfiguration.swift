@@ -168,6 +168,7 @@ extension Daemon {
 
     handleCheatsheetInput(.dismiss)
     closeRecentWindows()
+    closeWindowSearch()
     DispatchQueue.main.async { [self] in
       cheatsheetController = nil
       if !nextConfig.workspaces.showNameOnSwitch { workspaceNameController?.close() }
@@ -284,6 +285,10 @@ extension Daemon {
           self?.overviewController?.handleKey(action)
           self?.publishOverviewState()
         }
+      },
+      windowSearchHandler: { [weak self] key in
+        NavigationActor.enqueue { [weak self] in self?.handleCheatsheetInput(.dismiss) }
+        DispatchQueue.main.async { [weak self] in self?.windowSearchController?.handleKey(key) }
       },
       overviewSwipeHandler: { [weak self] swipe in
         DispatchQueue.main.async { [weak self] in

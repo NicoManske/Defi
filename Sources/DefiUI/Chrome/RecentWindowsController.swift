@@ -215,7 +215,7 @@ struct RecentWindowsView: View {
 }
 
 /// A capture is a CGImage or an IOSurface: a layer shows either without copying it.
-private struct WindowPictureView: NSViewRepresentable {
+struct WindowPictureView: NSViewRepresentable {
   let contents: AnyObject
 
   func makeNSView(context: Context) -> NSView {

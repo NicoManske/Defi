@@ -321,6 +321,7 @@ public let commandSpecs: [CommandSpec] = [
   },
   layout("toggle-cheatsheet", .other) { _, _ in .toggleCheatsheet },
   layout("toggle-overview", .workspace) { _, _ in .toggleOverview },
+  layout("toggle-window-search", .window) { _, _ in .toggleWindowSearch },
   layout("open-settings", .other) { _, _ in .openSettings },
   layout(
     "focus-window-id", .window, .text(suggestions: []), isConfigurable: false

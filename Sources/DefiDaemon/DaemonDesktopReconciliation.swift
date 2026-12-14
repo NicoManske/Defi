@@ -202,6 +202,7 @@ extension Daemon {
           closeOverview()
           handleCheatsheetInput(.dismiss)
           closeRecentWindows()
+          closeWindowSearch()
           scheduleDisplayReconciliation()
         } else {
           needsDesktopSync = true
