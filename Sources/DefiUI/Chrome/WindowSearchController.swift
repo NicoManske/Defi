@@ -20,20 +20,23 @@ public struct WindowSearchEntry: Equatable, Sendable {
 
 /// What the window search shows and what a key does to it, without AppKit.
 struct WindowSearchModel: Equatable {
-  static let shownCount = 4
+  static let columns = 4
 
   /// Most recently focused first.
   private(set) var candidates: [WindowSearchCandidate]
   private(set) var query = ""
-  /// Every match, best first.
-  private(set) var results: [WindowID] = []
+  /// Every match, best first; every window, most recent first, before anything is typed.
+  private(set) var shown: [WindowID] = []
   private(set) var selection = 0
 
-  init(candidates: [WindowSearchCandidate]) { self.candidates = candidates }
+  init(candidates: [WindowSearchCandidate]) {
+    self.candidates = candidates
+    shown = candidates.map(\.windowID)
+  }
 
-  var shown: [WindowID] { Array(results.prefix(Self.shownCount)) }
-  var hiddenCount: Int { max(results.count - Self.shownCount, 0) }
   var selectedWindowID: WindowID? { shown.indices.contains(selection) ? shown[selection] : nil }
+  /// Only a typed query counts down: browsing every window waits for Return.
+  var countsDown: Bool { !query.isEmpty && selectedWindowID != nil }
 
   enum Outcome: Equatable { case changed, unchanged, choose(WindowID), close }
 
@@ -55,6 +58,13 @@ struct WindowSearchModel: Equatable {
     case .left, .right:
       guard shown.count > 1 else { return .unchanged }
       selection = (selection + (key == .right ? 1 : shown.count - 1)) % shown.count
+    case .up:
+      guard selection >= Self.columns else { return .unchanged }
+      selection -= Self.columns
+    case .down:
+      // From above a short last row, down lands on its last card.
+      guard selection / Self.columns < (shown.count - 1) / Self.columns else { return .unchanged }
+      selection = min(selection + Self.columns, shown.count - 1)
     case .confirm:
       return selectedWindowID.map(Outcome.choose) ?? .unchanged
     case .cancel:
@@ -67,14 +77,18 @@ struct WindowSearchModel: Equatable {
   mutating func replaceCandidates(_ candidates: [WindowSearchCandidate]) {
     let selected = selectedWindowID
     self.candidates = candidates
-    results = windowSearchResults(query: query, candidates: candidates)
+    refresh()
     selection = selected.flatMap(shown.firstIndex(of:)) ?? 0
   }
 
   private mutating func setQuery(_ next: String) {
     query = next
-    results = windowSearchResults(query: query, candidates: candidates)
+    refresh()
     selection = 0
+  }
+
+  private mutating func refresh() {
+    shown = query.isEmpty ? candidates.map(\.windowID) : windowSearchResults(query: query, candidates: candidates)
   }
 }
 
@@ -89,7 +103,8 @@ public final class WindowSearchController {
   private var panel: NSPanel?
   private var hosting: WindowSearchHostingView?
   private var model = WindowSearchModel(candidates: [])
-  private var entries: [WindowID: WindowSearchEntry] = [:]
+  private var cards: [WindowID: WindowSearchCard] = [:]
+  private let scroll = WindowSearchScroll()
   private var previews = false
   private var generation: UInt64 = 0
   /// When the countdown started, and its own number, so a newer key outlives an older timer.
@@ -171,23 +186,19 @@ public final class WindowSearchController {
   }
 
   private func setEntries(_ entries: [WindowSearchEntry]) {
-    self.entries = Dictionary(entries.map { ($0.id, $0) }) { first, _ in first }
-    var names: [Int32: String] = [:]
-    model.replaceCandidates(entries.map { entry in
-      let name = entry.processID.map { processID in
-        if let name = names[processID] { return name }
-        let name = NSRunningApplication(processIdentifier: processID)?.localizedName ?? ""
-        names[processID] = name
-        return name
-      } ?? ""
-      return WindowSearchCandidate(windowID: entry.id, title: entry.title, appName: name, appID: entry.appID)
+    // Built once per window list, not per key.
+    cards = Dictionary(entries.map { ($0.id, WindowSearchCard(entry: $0, previews: previews)) }) { first, _ in first }
+    model.replaceCandidates(entries.compactMap { entry in
+      cards[entry.id].map {
+        WindowSearchCandidate(windowID: entry.id, title: entry.title, appName: $0.appName, appID: entry.appID)
+      }
     })
   }
 
-  /// Only a selection counts down: an empty or unmatched query waits for more typing.
+  /// Only a selection of a typed query counts down: browsing, or a query matching nothing, waits.
   private func restartCountdown() {
     countdownID &+= 1
-    guard model.selectedWindowID != nil else {
+    guard model.countsDown else {
       countdownStart = nil
       return
     }
@@ -202,21 +213,13 @@ public final class WindowSearchController {
   private var content: WindowSearchView {
     WindowSearchView(
       query: model.query,
-      cards: model.shown.map { WindowSearchCard(entry: entries[$0], previews: previews) },
-      hiddenCount: model.hiddenCount, selection: model.selection,
-      countdownStart: countdownStart, countdown: Self.countdown)
+      cards: model.shown.compactMap { cards[$0] },
+      selection: model.selection,
+      countdownStart: countdownStart, countdown: Self.countdown, scroll: scroll)
   }
 
   private func render() {
-    guard let panel, let hosting else { return }
-    hosting.rootView = content
-    // The top stays put while the results come and go below the field.
-    let size = WindowSearchView.size(showsResults: !model.query.isEmpty)
-    var frame = panel.frame
-    guard frame.size != size else { return }
-    frame.origin.y += frame.height - size.height
-    frame.size = size
-    panel.setFrame(frame, display: true)
+    hosting?.rootView = content
   }
 
   private func build(on monitorID: MonitorID?) {
@@ -225,7 +228,7 @@ public final class WindowSearchController {
         .uint64Value == monitorID?.rawValue
     }) ?? NSScreen.main else { return }
     let bounds = screen.visibleFrame
-    let size = WindowSearchView.size(showsResults: false)
+    let size = WindowSearchView.size
     // Where Spotlight sits: centered, a little above the middle.
     let frame = CGRect(x: bounds.midX - size.width / 2, y: bounds.minY + bounds.height * 0.68 - size.height,
       width: size.width, height: size.height)
@@ -276,21 +279,32 @@ private final class WindowSearchHostingView: NSHostingView<WindowSearchView> {
   private func card(at event: NSEvent) -> Int? {
     var point = convert(event.locationInWindow, from: nil)
     if !isFlipped { point.y = bounds.height - point.y }
-    return windowSearchCardIndex(at: point, count: rootView.cards.count)
+    return windowSearchCardIndex(at: point, count: rootView.cards.count, scrollOffset: rootView.scroll.offset)
   }
 }
 
 
-/// The card under a point measured from the panel's top left, or nil.
+/// How far the grid scrolled, written by the view and read by the click.
 @MainActor
-func windowSearchCardIndex(at point: CGPoint, count: Int) -> Int? {
-  let top = WindowSearchView.fieldHeight + 1 + WindowSearchView.padding
-  guard point.y >= top, point.y <= top + WindowSearchView.cardHeight else { return nil }
-  let x = point.x - WindowSearchView.padding
-  guard x >= 0 else { return nil }
-  let index = Int(x / (WindowSearchView.cardWidth + WindowSearchView.spacing))
-  let withinCard = x - CGFloat(index) * (WindowSearchView.cardWidth + WindowSearchView.spacing)
-  return index < count && withinCard <= WindowSearchView.cardWidth ? index : nil
+final class WindowSearchScroll {
+  var offset: CGFloat = 0
+}
+
+/// The card under a point measured from the panel's top left, or nil; the grid scrolled by `scrollOffset`.
+@MainActor
+func windowSearchCardIndex(at point: CGPoint, count: Int, scrollOffset: CGFloat = 0) -> Int? {
+  let gridTop = WindowSearchView.fieldHeight + 1
+  guard point.y >= gridTop, point.y <= WindowSearchView.size.height else { return nil }
+  let (x, y) = (point.x - WindowSearchView.padding, point.y - gridTop - WindowSearchView.padding + scrollOffset)
+  let (columnStride, rowStride) = (WindowSearchView.cardWidth + WindowSearchView.spacing,
+    WindowSearchView.cardHeight + WindowSearchView.spacing)
+  guard x >= 0, y >= 0 else { return nil }
+  let (column, row) = (Int(x / columnStride), Int(y / rowStride))
+  guard column < WindowSearchModel.columns, x - CGFloat(column) * columnStride <= WindowSearchView.cardWidth,
+    y - CGFloat(row) * rowStride <= WindowSearchView.cardHeight
+  else { return nil }
+  let index = row * WindowSearchModel.columns + column
+  return index < count ? index : nil
 }
 
 /// What Spotlight writes after the typed text for its top hit: the rest of the name the query
@@ -309,7 +323,7 @@ func windowSearchCompletion(query: String, title: String, appName: String) -> St
 }
 
 struct WindowSearchCard {
-  static let preview = CGSize(width: 200, height: 125)
+  static let preview = CGSize(width: 184, height: 115)
 
   let title: String
   let appName: String
@@ -336,40 +350,40 @@ struct WindowSearchCard {
 }
 
 /// Spotlight's field: a glass capsule, and below a hairline the results, when there is a query.
+/// Spotlight's field above a fixed grid of every window or every match, scrolled to the selection.
 struct WindowSearchView: View {
-  static let fieldHeight: CGFloat = 56
-  static let padding: CGFloat = 16
-  static let spacing: CGFloat = 12
+  static let fieldHeight: CGFloat = 46
+  static let padding: CGFloat = 14
+  static let spacing: CGFloat = 10
   static let cardWidth = WindowSearchCard.preview.width + 16
-  static let cardHeight = WindowSearchCard.preview.height + 54
-  static let overflowWidth: CGFloat = 76
+  static let cardHeight = WindowSearchCard.preview.height + 50
   static let cardRadius: CGFloat = 14
+  static let cornerRadius: CGFloat = 24
+  /// Two rows and the top of a third, so the grid shows that it scrolls.
+  static let visibleRows = 2.3
 
-  /// Four cards and the "+N" tile always fit, so the panel never widens while typing.
-  static func size(showsResults: Bool) -> CGSize {
-    let width = 2 * padding + CGFloat(WindowSearchModel.shownCount) * (cardWidth + spacing) + overflowWidth
-    return CGSize(width: width, height: fieldHeight + (showsResults ? 1 + 2 * padding + cardHeight : 0))
-  }
+  /// Fixed, so nothing moves while typing.
+  static let size = CGSize(
+    width: 2 * padding + CGFloat(WindowSearchModel.columns) * (cardWidth + spacing) - spacing,
+    height: fieldHeight + 1 + padding + visibleRows * (cardHeight + spacing))
 
   let query: String
   let cards: [WindowSearchCard]
-  let hiddenCount: Int
   let selection: Int
   let countdownStart: Date?
   let countdown: TimeInterval
+  let scroll: WindowSearchScroll
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-  private var cornerRadius: CGFloat { query.isEmpty ? Self.fieldHeight / 2 : 26 }
+  private var cornerRadius: CGFloat { Self.cornerRadius }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       field
-      if !query.isEmpty {
-        Divider().opacity(0.6)
-        results.padding(Self.padding)
-      }
+      Divider().opacity(0.6)
+      results
     }
-    .frame(width: Self.size(showsResults: !query.isEmpty).width, alignment: .topLeading)
+    .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
     .background { surface }
     .clipShape(.rect(cornerRadius: cornerRadius))
     .overlay {
@@ -392,55 +406,60 @@ struct WindowSearchView: View {
   private var field: some View {
     let completion = cards.indices.contains(selection)
       ? windowSearchCompletion(query: query, title: cards[selection].title, appName: cards[selection].appName) : ""
-    return HStack(spacing: 12) {
+    return HStack(spacing: 10) {
       Image(systemName: "magnifyingglass")
-        .font(.system(size: 22, weight: .regular))
+        .font(.system(size: 18, weight: .regular))
         .foregroundStyle(.secondary)
       HStack(spacing: 0) {
+        Text(query).layoutPriority(1)
+        // One caret for the whole session, so its pulse never restarts while typing.
+        WindowSearchCaret()
         if query.isEmpty {
-          caret
           Text("Search Windows").foregroundStyle(.tertiary)
-        } else {
-          Text(query).layoutPriority(1)
-          if completion.isEmpty {
-            caret
-          } else {
-            // Spotlight's top hit, written on as if selected.
-            Text(completion)
-              .foregroundStyle(.secondary)
-              .padding(.horizontal, 3)
-              .background(.white.opacity(0.14), in: .rect(cornerRadius: 6))
-          }
+        } else if !completion.isEmpty {
+          // Spotlight's top hit, written on as if selected.
+          Text(completion)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 3)
+            .background(.white.opacity(0.14), in: .rect(cornerRadius: 5))
         }
       }
       .lineLimit(1)
       .truncationMode(.tail)
       Spacer(minLength: 0)
     }
-    .font(.system(size: 24))
-    .padding(.horizontal, 22)
+    .font(.system(size: 20))
+    .padding(.horizontal, 18)
     .frame(height: Self.fieldHeight)
     .accessibilityElement(children: .combine)
     .accessibilityLabel(query.isEmpty ? "Search windows" : "Search windows: \(query)")
   }
 
-  private var caret: some View {
-    Rectangle().fill(.primary).frame(width: 2, height: 28).padding(.trailing, 1)
-  }
-
   @ViewBuilder private var results: some View {
     if cards.isEmpty {
-      Text("No windows match")
+      Text(query.isEmpty ? "No windows" : "No windows match")
         .font(.system(size: 15))
         .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, minHeight: Self.cardHeight)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else {
-      HStack(alignment: .top, spacing: Self.spacing) {
-        ForEach(cards.indices, id: \.self) { index in
-          card(cards[index], selected: index == selection)
+      ScrollViewReader { proxy in
+        ScrollView(.vertical) {
+          LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.cardWidth), spacing: Self.spacing),
+            count: WindowSearchModel.columns), alignment: .leading, spacing: Self.spacing) {
+            ForEach(cards.indices, id: \.self) { index in
+              card(cards[index], selected: index == selection).id(index)
+            }
+          }
+          .padding(Self.padding)
         }
-        if hiddenCount > 0 { overflow }
-        Spacer(minLength: 0)
+        .scrollIndicators(.automatic)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, offset in
+          scroll.offset = offset
+        }
+        .onAppear { proxy.scrollTo(selection) }
+        // Only as far as it takes to show the selection.
+        .onChange(of: selection) { proxy.scrollTo(selection) }
+        .onChange(of: query) { proxy.scrollTo(0, anchor: .top) }
       }
     }
   }
@@ -476,19 +495,27 @@ struct WindowSearchView: View {
     .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
   }
 
-  private var overflow: some View {
-    Text("+\(hiddenCount)")
-      .font(.system(size: 20, weight: .semibold).monospacedDigit())
-      .foregroundStyle(.secondary)
-      .frame(width: Self.overflowWidth, height: WindowSearchCard.preview.height + 16)
-      .background(.quaternary, in: .rect(cornerRadius: Self.cardRadius))
-      .accessibilityLabel("\(hiddenCount) more matching windows")
-  }
-
   @ViewBuilder private func appIcon(_ card: WindowSearchCard, size: CGFloat) -> some View {
     if let icon = card.icon {
       Image(nsImage: icon).resizable().frame(width: size, height: size)
     }
+  }
+}
+
+/// A text caret that fades in and out, as a pulse rather than a hard blink.
+private struct WindowSearchCaret: View {
+  @State private var dimmed = false
+
+  var body: some View {
+    Rectangle()
+      .fill(Color.accentColor)
+      .frame(width: 2, height: 22)
+      .padding(.horizontal, 1)
+      .opacity(dimmed ? 0.1 : 1)
+      .onAppear {
+        withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { dimmed = true }
+      }
+      .accessibilityHidden(true)
   }
 }
 

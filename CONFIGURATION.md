@@ -741,16 +741,17 @@ open, `recent-windows next` and `previous` fail. From the CLI, `recent-windows
 next` opens the switcher until `recent-windows confirm` or `cancel`.
 
 **Window search.** `mod-space` opens a search field on the active monitor, like
-Spotlight, over every managed window on every workspace and monitor. Typing
-matches titles, app names, and bundle IDs as the Overview filter does, every
-word having to match. The four best matches show as cards, app names and the
-start of a name counting most, then the most recently focused; a `+N` tile
-counts the other matches. The first card is selected; the Left and Right arrows,
-or Tab and Shift-Tab, move the selection. Return or a click on a card focuses
-its window like `focus-window-id`, switching workspace or monitor as needed. So
-does doing nothing: once a card is selected, its border runs out clockwise
-over 5 seconds, then the window is focused. Each key starts the countdown
-again; with nothing matching it waits. As in Spotlight, the field writes on the
+Spotlight, above a grid of every managed window on every workspace and monitor,
+most recently focused first. Typing narrows the grid to the windows whose
+title, app name, or bundle ID holds every word, as the Overview filter matches,
+the app name and the start of a name counting most, then the most recently
+focused. The first card is selected; the arrows move the selection through the
+grid, Tab and Shift-Tab step through it in order, and the grid scrolls with the
+selection or the mouse wheel. Return or a click on a card focuses its window
+like `focus-window-id`, switching workspace or monitor as needed. Once you have
+typed, so does doing nothing: the selected card's border runs out clockwise
+over 5 seconds, then its window is focused. Each key starts the countdown
+again; before typing, or with nothing matching, it waits. As in Spotlight, the field writes on the
 selected window's name after what you typed: the rest of the app name or title
 your query starts, then the other. Delete and Option-Delete edit
 the query. Escape, `mod-space`, any other shortcut, a click outside, or opening

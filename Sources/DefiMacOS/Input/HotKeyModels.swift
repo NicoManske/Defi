@@ -76,11 +76,13 @@ public enum WindowSearchKey: Equatable, Sendable {
   case deleteWord
   case left
   case right
+  case up
+  case down
   case confirm
   case cancel
 }
 
-/// Return, Escape, the side arrows and Tab steer the search; other keys type into it as into the
+/// Return, Escape, the arrows and Tab steer the search; other keys type into it as into the
 /// Overview filter. Callers leave bound keys to their commands.
 func windowSearchKey(keyCode: CGKeyCode, modifierBits: UInt64, characters: String) -> WindowSearchKey? {
   if modifierBits == 0 {
@@ -89,6 +91,8 @@ func windowSearchKey(keyCode: CGKeyCode, modifierBits: UInt64, characters: Strin
     case 53: return .cancel
     case 123: return .left
     case 124: return .right
+    case 125: return .down
+    case 126: return .up
     default: break
     }
   }

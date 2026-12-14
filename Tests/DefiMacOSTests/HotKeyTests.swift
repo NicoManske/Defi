@@ -128,12 +128,13 @@ struct OverviewHotKeyTests {
     #expect(try intercepted(49, " "))
     #expect(try intercepted(51, "\u{8}"))
     #expect(try intercepted(124, "\u{F703}"))
+    #expect(try intercepted(125, "\u{F701}"))
     #expect(try intercepted(48, "\t", .maskShift))
     #expect(try intercepted(36, "\r"))
     #expect(try intercepted(53, "\u{1B}"))
     #expect(try !intercepted(8, "c", .maskCommand), "Command-C stays the app's")
     #expect(try !intercepted(toggle.code, " ", [.maskControl, .maskAlternate]), "The shortcut toggles it closed")
-    #expect(keys.withLock { $0 } == [.text("a"), .text(" "), .deleteBackward, .right, .left, .confirm, .cancel])
+    #expect(keys.withLock { $0 } == [.text("a"), .text(" "), .deleteBackward, .right, .down, .left, .confirm, .cancel])
     #expect(invocations.commands == ["toggle-window-search"])
   }
 
