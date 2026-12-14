@@ -107,7 +107,6 @@ private struct WindowSearchSizePreview: View {
     let scale = min(420 / layout.size.width, 200 / layout.size.height)
     VStack(spacing: 0) {
       HStack(spacing: 6) {
-        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
         Capsule().fill(.quaternary).frame(width: 90, height: 6)
         Spacer()
       }
